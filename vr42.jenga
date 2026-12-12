@@ -1,0 +1,18 @@
+# VR-42 : la salle de jeux, rebâtie en VR. Construit avec le seul kit R3D 1.1.0 (NKXR, NKRenderer, NKRHI, NKAudio).
+# Le kit n'est pas dans le dépôt : chaque membre le pose dans Kits/R3D (Kits/R3D/R3D.jenga).
+from Jenga import *
+
+with workspace("VR42", location="."):
+    configurations(["Debug", "Release"])
+    loadkit("R3D")
+    with project("VR42"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["src/**.cpp"])
+        user3d()
+        # Le kit est compilé par clang 18 avec libc++. Sans ce choix, Jenga peut prendre le clang de MSYS2,
+        # et l'édition de liens échoue (« duplicate symbol: std::__1::bad_function_call »).
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
