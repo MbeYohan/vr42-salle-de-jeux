@@ -10,7 +10,7 @@ Machine : Acer Nitro AN515-57, Intel Core i7-11800H à 2.30 GHz, 16 Go de mémoi
 
 Programme : VR42 du commit 21e6273, construit en Release par llvm-mingw 18.1.8 avec le kit R3D 1.1.0. API Vulkan, choisie seule par le moteur. Simulateur NKXR, IPD 0.063 m.
 
-Méthode : un `NkChrono` (NKTime) remis à zéro à la fin de chaque tour de boucle donne la durée de chaque image. Les 30 premières images sont écartées, elles compilent les nuanceurs. Médiane : élément (n-1)/2 de la liste triée. Centile 99 : élément (n-1)*99/100. Pendant environ 1 minute, Yohan a tourné la tête à la souris et marché au clavier, puis fermé la fenêtre.
+Méthode : un `NkChrono` (NKTime) remis à zéro à la fin de chaque tour de boucle donne la durée de chaque image. Les 30 premières images sont écartées, elles compilent les nuanceurs. Médiane : élément (n-1)/2 de la liste triée. Centile 99 : élément (n-1)*99/100. Pendant environ 1 minute, j'ai tourné la tête à la souris et marché au clavier, puis j'ai fermé la fenêtre.
 
 Date : 13 décembre 2026, 01 h 11, journal `logs/app_2026-12-13_011143_11116.log`.
 
@@ -31,7 +31,7 @@ Ce que j'ai vérifié :
 - Le simulateur annonce 72 Hz par défaut (`NK_XR_SIM_HZ`, en-tête `NkXrSimulatorBackend.h`), soit 13.9 ms par image. La boucle tourne deux fois plus vite. J'en déduis que `WaitFrame` du simulateur n'impose pas sa cadence et que l'écran la donne. Je ne l'ai pas lu dans le code du simulateur, qui n'est pas dans le kit.
 - Contrôle par l'horloge du journal : de 01:11:43.883 à 01:12:52.891, il s'écoule 69.008 s pour 9908 images, soit 69.008 / 9908 = 6.965 ms par image, chauffe comprise. Cohérent avec la moyenne de 6.944 ms.
 - Aucune image lente sur 9878 : la pire, 9.027 ms (image 997), reste sous 2 fois la médiane.
-- La distance entre les deux yeux reste égale à l'IPD à 5.960e-07 m près. C'est l'arrondi des `float32` : loin de l'origine de la scène, le pas représentable grandit avec la position, et Yohan a marché.
+- La distance entre les deux yeux reste égale à l'IPD à 5.960e-07 m près. C'est l'arrondi des `float32` : loin de l'origine de la scène, le pas représentable grandit avec la position, et j'ai marché.
 
 Ce que la mesure ne dit pas : avec la synchronisation verticale, une image qui coûte 1 ms et une image qui coûte 6 ms durent toutes deux 6.944 ms. Pour comparer au budget du cours (à 72 Hz, 13.9 - 8 = 5.9 ms pour le code), il faut mesurer le temps de travail de l'image, sans l'attente de l'écran. Règle générale : un temps d'image égal à la période de l'écran mesure l'écran, pas le programme.
 
@@ -41,7 +41,7 @@ La prédiction retire 60 % de l'erreur d'orientation moyenne et ne coûte rien d
 
 Machine : la même que plus haut. Programme : VR42 du commit d9b8d3d, Release, Vulkan, simulateur NKXR sans latence ajoutée. Date : 13 décembre 2026, 01 h 37 et 01 h 38, journaux `logs/app_2026-12-13_013724_28944.log` (image dessinée avec prédiction) et `logs/app_2026-12-13_013807_11000.log` (lancé avec `--sans-prediction`).
 
-Méthode : à chaque image, le programme demande deux poses au simulateur. La première est celle de maintenant (`NkXrSession::Now()`), la seconde celle prédite pour l'instant où l'image sera vue (`predictedDisplayTime`). Il garde les deux avec cet instant. Quand l'instant est passé, il mesure l'angle entre chacune et l'orientation mesurée alors. L'angle se calcule par `2 atan2(|partie vectorielle|, |w|)` de la rotation `conj(a) * b`. Avec `acos` du produit scalaire, un angle de moins de 0.05 degré s'arrondit à zéro en `float32`. Le temps de travail va de la fin de `WaitFrame` jusqu'à `Present`, sans l'attente de `BeginFrame`. Pendant environ 1 minute par essai, Yohan a tourné la tête à la souris, gestes lents et rapides.
+Méthode : à chaque image, le programme demande deux poses au simulateur. La première est celle de maintenant (`NkXrSession::Now()`), la seconde celle prédite pour l'instant où l'image sera vue (`predictedDisplayTime`). Il garde les deux avec cet instant. Quand l'instant est passé, il mesure l'angle entre chacune et l'orientation mesurée alors. L'angle se calcule par `2 atan2(|partie vectorielle|, |w|)` de la rotation `conj(a) * b`. Avec `acos` du produit scalaire, un angle de moins de 0.05 degré s'arrondit à zéro en `float32`. Le temps de travail va de la fin de `WaitFrame` jusqu'à `Present`, sans l'attente de `BeginFrame`. Pendant environ 1 minute par essai, j'ai tourné la tête à la souris, avec des gestes lents et rapides.
 
 Sortie telle quelle, image dessinée avec prédiction :
 
