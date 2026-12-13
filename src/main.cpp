@@ -6,6 +6,7 @@
 //   2. NKRenderer : pour chaque oeil, un sol en grille et un cube en fil de fer, projetés avec la pose
 //      de l'oeil, dessinés en 2D dans sa moitié de fenêtre ;
 //   3. NKXR : EndFrame.
+// À la fermeture, le journal donne le temps d'image : moyenne, médiane, centile 99, pire image, images lentes.
 //
 // Arguments (facultatifs) :
 //   --ipd M      écart interpupillaire en mètres (défaut 0.063)
@@ -18,6 +19,9 @@
 #include "NKEvent/NkWindowEvent.h"
 #include "NKLogger/NkLog.h"
 #include "NKMath/NkFunctions.h"
+#include "NKTime/NkChrono.h"
+#include "NKContainers/Sequential/NkVector.h"
+#include "NKContainers/Utilities/NkSort.h"
 
 #include "NKRHI/Core/NkDeviceFactory.h"
 #include "NKRenderer/NkRenderer.h"
@@ -115,6 +119,49 @@ namespace {
 		r2d->DrawRect({ p.x, p.y, p.l, p.h }, { 0.5f, 0.5f, 0.55f, 1.f }, 1.f);
 	}
 
+	// Les premières images compilent les nuanceurs et créent les pipelines : elles ne disent rien du
+	// régime normal. On les écarte des statistiques.
+	constexpr usize kChauffe = 30;
+
+	// Médiane, centile 99, pire image et images lentes, à partir de la durée de chaque image en ms.
+	// temps[i] est la durée de l'image i + 1.
+	void AfficherTempsImage(const NkVector<float64> &temps) {
+		if (temps.Size() <= kChauffe) {
+			logger.Infof("[VR42] temps d'image : %llu images seulement, il en faut plus de %llu\n",
+						 (unsigned long long)temps.Size(), (unsigned long long)kChauffe);
+			return;
+		}
+		// La pire image et son numéro, avant le tri qui perd l'ordre.
+		usize pire = kChauffe;
+		float64 somme = 0.0;
+		for (usize i = kChauffe; i < temps.Size(); ++i) {
+			if (temps[i] > temps[pire]) pire = i;
+			somme += temps[i];
+		}
+		NkVector<float64> tries;
+		for (usize i = kChauffe; i < temps.Size(); ++i) tries.PushBack(temps[i]);
+		NkSort(tries.Data(), tries.Data() + tries.Size());
+
+		const usize n = tries.Size();
+		const float64 mediane = tries[(n - 1) / 2];
+		const float64 centile99 = tries[(n - 1) * 99 / 100];
+		logger.Infof("[VR42] temps d'image sur %llu images (les %llu premieres ecartees) :\n", (unsigned long long)n,
+					 (unsigned long long)kChauffe);
+		logger.Infof("[VR42]   moyenne %.3f ms, mediane %.3f ms, centile 99 %.3f ms, pire %.3f ms (image %llu)\n",
+					 somme / (float64)n, mediane, centile99, temps[pire], (unsigned long long)(pire + 1));
+
+		// Les numéros des images plus de deux fois plus longues que la médiane : si elles reviennent à
+		// intervalle régulier, quelque chose suspend le programme à ce rythme.
+		usize lentes = 0;
+		for (usize i = kChauffe; i < temps.Size(); ++i) {
+			if (temps[i] > 2.0 * mediane) {
+				if (lentes < 20) logger.Infof("[VR42]   image lente : %llu (%.3f ms)\n", (unsigned long long)(i + 1), temps[i]);
+				++lentes;
+			}
+		}
+		logger.Infof("[VR42]   %llu images lentes (plus de 2 fois la mediane)\n", (unsigned long long)lentes);
+	}
+
 	uint64 LireImages(const NkEntryState &state) {
 		for (usize i = 0; i + 1 < state.args.Size(); ++i) {
 			uint64 n = 0;
@@ -188,6 +235,8 @@ int nkmain(const NkEntryState &state) {
 	nkxr::NkXrView vues[nkxr::NK_XR_EYE_COUNT];
 	uint64 image = 0, vuesLocalisees = 0;
 	float32 ecartMax = 0.f; // le plus grand écart vu entre l'IPD demandé et la distance réelle des deux yeux
+	NkVector<float64> tempsImage; // durée de chaque image, en ms, d'un tour de boucle au suivant
+	NkChrono chronoImage;
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
@@ -237,6 +286,9 @@ int nkmain(const NkEntryState &state) {
 			session->EndFrame(fe);
 		}
 
+		// Reset rend le temps écoulé depuis le tour précédent et repart de zéro.
+		tempsImage.PushBack(chronoImage.Reset().ToMilliseconds());
+
 		++image;
 		if (imagesMax != 0 && image >= imagesMax) tourne = false;
 	}
@@ -244,6 +296,7 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
+	AfficherTempsImage(tempsImage);
 	nkxr::NkXrSession::Destroy(session);
 	NkRenderer::Destroy(rEcran);
 	NkDeviceFactory::Destroy(device);
