@@ -1,0 +1,133 @@
+# Mesures
+
+Chaque chiffre avec sa machine, sa méthode et sa date.
+
+## Temps d'image, Yohan Mbe
+
+Médiane 6.941 ms sur 9878 images. C'est la période de l'écran à 144 Hz (1000 / 144 = 6.944 ms) : la synchronisation verticale cadence la boucle, et ce chiffre ne dit pas encore ce que coûte le rendu.
+
+Machine : Acer Nitro AN515-57, Intel Core i7-11800H à 2.30 GHz, 16 Go de mémoire à 3200 MT/s, Intel UHD Graphics (128 Mo, carte intégrée), écran à 144 Hz, Windows 11.
+
+Programme : VR42 du commit 21e6273, construit en Release par llvm-mingw 18.1.8 avec le kit R3D 1.1.0. API Vulkan, choisie seule par le moteur. Simulateur NKXR, IPD 0.063 m.
+
+Méthode : un `NkChrono` (NKTime) remis à zéro à la fin de chaque tour de boucle donne la durée de chaque image. Les 30 premières images sont écartées, elles compilent les nuanceurs. Médiane : élément (n-1)/2 de la liste triée. Centile 99 : élément (n-1)*99/100. Pendant environ 1 minute, Yohan a tourné la tête à la souris et marché au clavier, puis fermé la fenêtre.
+
+Date : 13 décembre 2026, 01 h 11, journal `logs/app_2026-12-13_011143_11116.log`.
+
+Sortie telle quelle :
+
+```
+[2026-12-13 01:11:43.752] [INF] [default] [NkVulkanDevice.cpp:485 in Initialize] -> [NkRHI_VK] carte retenue : Intel(R) UHD Graphics (integree, 1 carte(s) vue(s) ; NK_GPU pour en choisir une autre)
+[2026-12-13 01:11:43.883] [INF] [default] [main.cpp:229 in nkmain] -> [VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m
+[2026-12-13 01:12:52.891] [INF] [default] [main.cpp:296 in nkmain] -> [VR42] 9908 images, vues localisees : 9908
+[2026-12-13 01:12:52.892] [INF] [default] [main.cpp:298 in nkmain] -> [VR42] ecart max entre IPD demande et distance des yeux : 5.960e-07 m
+[2026-12-13 01:12:52.892] [INF] [default] [main.cpp:148 in AfficherTempsImage] -> [VR42] temps d'image sur 9878 images (les 30 premieres ecartees) :
+[2026-12-13 01:12:52.892] [INF] [default] [main.cpp:150 in AfficherTempsImage] -> [VR42]   moyenne 6.944 ms, mediane 6.941 ms, centile 99 7.529 ms, pire 9.027 ms (image 997)
+[2026-12-13 01:12:52.892] [INF] [default] [main.cpp:162 in AfficherTempsImage] -> [VR42]   0 images lentes (plus de 2 fois la mediane)
+```
+
+Ce que j'ai vérifié :
+- Écart entre la médiane et la période de l'écran : 6.941 - 6.944 = -3.4e-03 ms. La boucle suit l'écran à 144 Hz.
+- Le simulateur annonce 72 Hz par défaut (`NK_XR_SIM_HZ`, en-tête `NkXrSimulatorBackend.h`), soit 13.9 ms par image. La boucle tourne deux fois plus vite. J'en déduis que `WaitFrame` du simulateur n'impose pas sa cadence et que l'écran la donne. Je ne l'ai pas lu dans le code du simulateur, qui n'est pas dans le kit.
+- Contrôle par l'horloge du journal : de 01:11:43.883 à 01:12:52.891, il s'écoule 69.008 s pour 9908 images, soit 69.008 / 9908 = 6.965 ms par image, chauffe comprise. Cohérent avec la moyenne de 6.944 ms.
+- Aucune image lente sur 9878 : la pire, 9.027 ms (image 997), reste sous 2 fois la médiane.
+- La distance entre les deux yeux reste égale à l'IPD à 5.960e-07 m près. C'est l'arrondi des `float32` : loin de l'origine de la scène, le pas représentable grandit avec la position, et Yohan a marché.
+
+Ce que la mesure ne dit pas : avec la synchronisation verticale, une image qui coûte 1 ms et une image qui coûte 6 ms durent toutes deux 6.944 ms. Pour comparer au budget du cours (à 72 Hz, 13.9 - 8 = 5.9 ms pour le code), il faut mesurer le temps de travail de l'image, sans l'attente de l'écran. Règle générale : un temps d'image égal à la période de l'écran mesure l'écran, pas le programme.
+
+## Prédiction active et inactive, Yohan Mbe
+
+La prédiction retire 60 % de l'erreur d'orientation moyenne et ne coûte rien de mesurable : 1.603e-01 degré avec, 4.042e-01 degré sans, sur les mêmes 6052 images. Le temps d'image ne bouge pas : 6.944 ms dans les deux cas.
+
+Machine : la même que plus haut. Programme : VR42 du commit d9b8d3d, Release, Vulkan, simulateur NKXR sans latence ajoutée. Date : 13 décembre 2026, 01 h 37 et 01 h 38, journaux `logs/app_2026-12-13_013724_28944.log` (image dessinée avec prédiction) et `logs/app_2026-12-13_013807_11000.log` (lancé avec `--sans-prediction`).
+
+Méthode : à chaque image, le programme demande deux poses au simulateur. La première est celle de maintenant (`NkXrSession::Now()`), la seconde celle prédite pour l'instant où l'image sera vue (`predictedDisplayTime`). Il garde les deux avec cet instant. Quand l'instant est passé, il mesure l'angle entre chacune et l'orientation mesurée alors. L'angle se calcule par `2 atan2(|partie vectorielle|, |w|)` de la rotation `conj(a) * b`. Avec `acos` du produit scalaire, un angle de moins de 0.05 degré s'arrondit à zéro en `float32`. Le temps de travail va de la fin de `WaitFrame` jusqu'à `Present`, sans l'attente de `BeginFrame`. Pendant environ 1 minute par essai, Yohan a tourné la tête à la souris, gestes lents et rapides.
+
+Sortie telle quelle, image dessinée avec prédiction :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] 6055 images, vues localisees : 6055
+[VR42] ecart max entre IPD demande et distance des yeux : 4.023e-07 m
+[VR42] temps d'image sur 6025 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.935 ms, centile 99 7.550 ms, pire 8.180 ms (image 3062)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 6025 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.015 ms, mediane 0.014 ms, centile 99 0.033 ms, pire 0.083 ms (image 4097)
+[VR42]   157 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.581 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 1.603e-01 deg, mediane 1.067e-06 deg, max 7.738e+00 deg, sur 6052 images
+[VR42]   sans prediction : moyenne 4.042e-01 deg, mediane 1.067e-06 deg, max 9.122e+00 deg, sur 6052 images
+```
+
+Sortie telle quelle, image dessinée sans prédiction :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee sans prediction
+[VR42] 6560 images, vues localisees : 6560
+[VR42] ecart max entre IPD demande et distance des yeux : 6.780e-07 m
+[VR42] temps d'image sur 6530 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.937 ms, centile 99 7.589 ms, pire 8.789 ms (image 3649)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 6530 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.016 ms, mediane 0.015 ms, centile 99 0.034 ms, pire 0.251 ms (image 3649)
+[VR42]   205 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.646 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 1.812e-01 deg, mediane 9.118e-07 deg, max 7.111e+00 deg, sur 6557 images
+[VR42]   sans prediction : moyenne 4.645e-01 deg, mediane 9.118e-07 deg, max 7.448e+00 deg, sur 6557 images
+```
+
+Calculs :
+- Premier essai : 1.603e-01 / 4.042e-01 = 0.397, la prédiction garde 39.7 % de l'erreur et en retire 60.3 %.
+- Second essai : 1.812e-01 / 4.645e-01 = 0.390, elle en retire 61.0 %.
+- Temps de travail : 0.015 ms avec, 0.016 ms sans. Les deux appels à `LocateViews` par image ne se voient pas.
+
+Ce que j'ai vérifié :
+- Les deux erreurs sont mesurées dans les deux essais, sur les mêmes images et le même geste. `--sans-prediction` ne change que la pose dessinée, pas la mesure : les deux essais donnent le même rapport, à 0.7 point près.
+- La médiane, de l'ordre de 1e-06 degré, vient des images où la tête ne bouge pas. C'est l'arrondi des `float32`, pas une erreur de prédiction. La moyenne mélange ces images immobiles et les gestes : elle sous-estime l'erreur pendant un geste.
+- Le maximum reste fort avec prédiction : 7.738 degrés contre 9.122. Explication probable, non vérifiée image par image : au début d'un geste rapide, la vitesse connue est encore nulle, et la prédiction, qui suppose la vitesse constante, ne peut pas deviner le départ.
+
+Ce que la mesure ne dit pas : la vraie pose est inconnue, on la remplace par la pose mesurée après coup, jugée en moyenne 3.6 ms après l'instant visé. Ce retard ajoute de l'erreur aux deux colonnes. Le temps de travail ne compte que le processeur : le dessin sur la carte graphique se fait ensuite et n'est pas mesuré. Règle générale : une prédiction se juge à l'instant qu'elle vise, pas à l'image suivante. Ici, la juger une image trop tôt la faisait paraître pire que rien : 5.988e-01 degré avec contre 4.167e-01 sans, dans un essai de 300 images lancé avec la première version du code, avant la correction.
+
+## Prédiction avec 20 ms de latence simulée, Yohan Mbe
+
+Avec 20 ms de latence, la prédiction ne retire plus que 31 % de l'erreur moyenne : 2.136e+00 degrés avec, 3.081e+00 sans, sur 9941 images.
+
+Machine : la même. Programme : VR42 du commit 11a139b, Release, Vulkan, lancé avec `NK_XR_SIM_LATENCY_MS=20`. Date : 13 décembre 2026, 01 h 43, journal `logs/app_2026-12-13_014340_6376.log`. Méthode : celle de la section précédente, environ 1 minute de gestes de tête à la souris.
+
+Sortie telle quelle :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] simulateur : latence 20.0 ms, cadence annoncee 72.0 Hz
+[VR42] 9944 images, vues localisees : 9944
+[VR42] ecart max entre IPD demande et distance des yeux : 2.980e-08 m
+[VR42] temps d'image sur 9914 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.937 ms, centile 99 7.591 ms, pire 21.977 ms (image 8343)
+[VR42]   1 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 9914 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.016 ms, mediane 0.015 ms, centile 99 0.034 ms, pire 0.310 ms (image 5574)
+[VR42]   312 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.596 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 2.136e+00 deg, mediane 9.030e-01 deg, max 4.181e+01 deg, sur 9941 images
+[VR42]   sans prediction : moyenne 3.081e+00 deg, mediane 1.538e+00 deg, max 4.181e+01 deg, sur 9941 images
+```
+
+Calcul : 2.136e+00 / 3.081e+00 = 0.693, la prédiction retire 30.7 % de l'erreur, contre 60.3 % sans latence.
+
+Ce que j'ai vérifié :
+- La latence est bien active : le journal l'écrit (`latence 20.0 ms`).
+- La médiane n'est plus proche de zéro (9.030e-01 degré) : la tête a bougé pendant la plus grande partie de l'essai.
+- Le maximum, 4.181e+01 degrés, est le même dans les deux colonnes : sur cette image, la prédiction n'a rien changé. Une seule image le porte, je ne l'ai pas isolée.
+- Le temps d'image ne change pas avec la latence : 6.944 ms. La latence simulée vieillit la pose, elle ne ralentit pas la boucle.
+
+Ce que la mesure ne dit pas : la pose de référence vient du même simulateur, avec la même latence de 20 ms. On ne compare donc pas à la vraie tête, seulement à ce que le simulateur rend plus tard. Les gestes ne sont pas les mêmes d'un essai à l'autre : on compare avec et sans prédiction à l'intérieur d'un essai, pas les essais entre eux. Pour rejouer le même geste, il faudrait un geste écrit dans le code, comme au sprint 7.
+
+Hypothèse, à vérifier avec un geste écrit dans le code : la prédiction aide d'autant moins que la latence à rattraper dépasse l'horizon pour lequel elle prédit. Ici, elle prédit 13.888 ms plus loin, pour 20 ms de retard ajouté.
+
+## Carte graphique
+
+Le moteur n'a vu qu'une carte, l'Intel UHD Graphics. La carte dédiée de la machine, une NVIDIA GeForce RTX 3070 Laptop GPU, est présente sur le bus PCI avec son pilote 32.0.16.1074, mais Windows l'a arrêtée (code 43, `CM_PROB_FAILED_POST_START`, relevé le 13 décembre 2026 par `Get-PnpDevice`). Toutes les mesures de ce fichier sont faites sur la carte intégrée.
