@@ -1,3 +1,24 @@
 Application VR, jouable dans le simulateur, qui rebâtit à l'échelle 1 une salle de jeux de quartier mesurée par l'équipe.
 Elle forme une nouvelle personne à l'ouverture : prendre le matériel dans l'armoire et le poser aux quatre postes.
-Projet ANI-IA-5089, Ecole Nationale Superieur Polytechnique de Yaoundé, décembre 2026 à janvier 2027, en C++ sur Nkentseu, construit avec Jenga.
+Projet ANI-IA-5089, École nationale supérieure polytechnique de Yaoundé, décembre 2026 à janvier 2027, en C++ sur Nkentseu, construit avec Jenga.
+
+## Construire
+
+Il faut :
+- le kit R3D 1.1.0, décompressé dans `Kits/R3D` (on doit avoir `Kits/R3D/R3D.jenga`) : https://github.com/Rihen-Universe/Nkentseu-Kits/releases/tag/r3d-v1.1.0
+- Jenga 2.12.0 ou plus récent ;
+- le compilateur llvm-mingw 18 (clang 18, libc++), désigné par la variable `LLVM_MINGW_BIN`, par exemple `D:\outils\llvm-mingw-20240619-ucrt-x86_64\bin`.
+
+```
+jenga build --config Release
+```
+
+`vr42.jenga` impose la chaîne llvm-mingw. Avec un autre compilateur, l'édition de liens échoue sur `duplicate symbol: std::__1::bad_function_call`.
+
+## Lancer
+
+```
+.\Build\Bin\Release-Windows\VR42\VR42.exe --ipd 0.063
+```
+
+Souris : la tête. ZQSD : se déplacer. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
