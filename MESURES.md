@@ -131,3 +131,87 @@ Hypothèse, à vérifier avec un geste écrit dans le code : la prédiction aide
 ## Carte graphique
 
 Le moteur n'a vu qu'une carte, l'Intel UHD Graphics. La carte dédiée de la machine, une NVIDIA GeForce RTX 3070 Laptop GPU, est présente sur le bus PCI avec son pilote 32.0.16.1074, mais Windows l'a arrêtée (code 43, `CM_PROB_FAILED_POST_START`, relevé le 13 décembre 2026 par `Get-PnpDevice`). Toutes les mesures de ce fichier sont faites sur la carte intégrée.
+
+## Temps d'image, ma machine (24P817)
+
+Mediane 16.567 ms sur 9265 images (moyenne 16.730 ms, centile 99 28.381 ms, pire 49.979 ms). C'est la periode d'un ecran a 60 Hz (1000 / 60 = 16.667 ms) a 0.100 ms pres : la synchronisation verticale cadence probablement la boucle, et ce chiffre ne dit pas ce que coute le rendu. Le temps de travail sans l'attente de l'ecran, lui, vaut 0.094 ms en mediane.
+
+Machine : Lenovo 20M6S3Q000, Intel Core i7-8550U a 1.80 GHz (4 coeurs, 8 threads), 16 Go de memoire a 2400 MT/s, Intel UHD Graphics 620 (pilote 26.20.100.7812, 1 Go de memoire annoncee par Windows), ecran a 60 Hz en 1920 x 1080 (releve par Windows), Windows 11 Professionnel 10.0.26200.
+
+Programme : VR42 du depot, construit en Release par llvm-mingw 20240619 avec le kit R3D 1.1.0, sans modification de ma part. API Vulkan, simulateur NKXR, IPD 0.063 m. Je n'ai pas releve le numero du commit.
+
+Methode : le programme du depot calcule lui-meme les temps d'image (les 30 premieres images sont ecartees). Pendant environ 2 min 36 s (de 15:08:08 a 15:10:44, plus que la minute demandee), j'ai tourne la tete a la souris et marche au clavier, puis j'ai ferme la fenetre.
+
+Date : 13 decembre 2026, 15 h 08, journal logs/app_2026-12-13_150808_19568.log.
+
+Sortie telle quelle :
+
+```
+[2026-12-13 15:08:08.244] [INF] [default] [NkVulkanDevice.cpp:485 in Initialize] -> [NkRHI_VK] carte retenue : Intel(R) UHD Graphics 620 (integree, 1 carte(s) vue(s) ; NK_GPU pour en choisir une autre)
+[2026-12-13 15:08:08.922] [INF] [default] [main.cpp:261 in nkmain] -> [VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[2026-12-13 15:08:08.922] [INF] [default] [main.cpp:266 in nkmain] -> [VR42] simulateur : latence 0.0 ms, cadence annoncee 72.0 Hz
+[2026-12-13 15:10:44.529] [INF] [default] [main.cpp:367 in nkmain] -> [VR42] 9295 images, vues localisees : 9295
+[2026-12-13 15:10:44.529] [INF] [default] [main.cpp:369 in nkmain] -> [VR42] ecart max entre IPD demande et distance des yeux : 1.490e-08 m
+[2026-12-13 15:10:44.533] [INF] [default] [main.cpp:150 in AfficherTemps] -> [VR42] temps d'image sur 9265 images (les 30 premieres ecartees) :
+[2026-12-13 15:10:44.533] [INF] [default] [main.cpp:152 in AfficherTemps] -> [VR42]   moyenne 16.730 ms, mediane 16.567 ms, centile 99 28.381 ms, pire 49.979 ms (image 1646)
+[2026-12-13 15:10:44.533] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1278 (33.643 ms)
+[2026-12-13 15:10:44.533] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1425 (39.772 ms)
+[2026-12-13 15:10:44.533] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1456 (33.282 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1572 (35.241 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1596 (35.269 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1623 (38.387 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1626 (36.670 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 1646 (49.979 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 2186 (36.626 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 2328 (38.823 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 2589 (33.233 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 2639 (38.392 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 3788 (35.572 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 3793 (35.889 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5008 (34.657 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5060 (35.964 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5377 (33.663 ms)
+[2026-12-13 15:10:44.534] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5409 (33.901 ms)
+[2026-12-13 15:10:44.535] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5415 (41.610 ms)
+[2026-12-13 15:10:44.535] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 5990 (34.789 ms)
+[2026-12-13 15:10:44.535] [INF] [default] [main.cpp:164 in AfficherTemps] -> [VR42]   25 images lentes (plus de 2 fois la mediane)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:150 in AfficherTemps] -> [VR42] temps de travail (sans l'attente de l'ecran) sur 9265 images (les 30 premieres ecartees) :
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:152 in AfficherTemps] -> [VR42]   moyenne 0.108 ms, mediane 0.094 ms, centile 99 0.373 ms, pire 4.655 ms (image 8253)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 38 (0.193 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 39 (0.327 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 40 (0.199 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 61 (0.342 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 65 (0.193 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 66 (0.382 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 68 (0.238 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 77 (0.252 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 79 (0.193 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 84 (0.191 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 88 (0.412 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 89 (0.226 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 90 (0.372 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 99 (0.260 ms)
+[2026-12-13 15:10:44.538] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 113 (0.246 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 121 (0.198 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 149 (0.240 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 150 (0.189 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 156 (0.192 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:160 in AfficherTemps] -> [VR42]   image lente : 157 (0.244 ms)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:164 in AfficherTemps] -> [VR42]   874 images lentes (plus de 2 fois la mediane)
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:375 in nkmain] -> [VR42] prediction : la pose est demandee en moyenne 13.880 ms dans le futur
+[2026-12-13 15:10:44.539] [INF] [default] [main.cpp:381 in nkmain] -> [VR42] erreur d'orientation a l'instant vise (jugee en moyenne 5.914 ms apres cet instant) :
+[2026-12-13 15:10:44.540] [INF] [default] [main.cpp:184 in AfficherErreur] -> [VR42]   avec prediction : moyenne 2.687e-01 deg, mediane 2.134e-07 deg, max 2.612e+01 deg, sur 9294 images
+[2026-12-13 15:10:44.543] [INF] [default] [main.cpp:184 in AfficherErreur] -> [VR42]   sans prediction : moyenne 4.378e-01 deg, mediane 2.134e-07 deg, max 2.612e+01 deg, sur 9294 images
+```
+
+Ce que j'ai verifie :
+- Ecart entre la mediane et la periode de l'ecran : 16.567 - 16.667 = -0.100 ms. La boucle suit l'ecran a 60 Hz, dont Windows donne la frequence (CurrentRefreshRate = 60).
+- Controle par l'horloge du journal : de 15:08:08.922 a 15:10:44.529, il s'ecoule 155.607 s pour 9295 images, soit 155.607 / 9295 = 16.742 ms par image, chauffe comprise. Coherent avec la moyenne de 16.730 ms.
+- Le simulateur annonce 72 Hz (13.9 ms par image) : la boucle tourne plus lentement que cette cadence, a 16.7 ms. Je ne sais pas pourquoi ; l'ecran a 60 Hz est mon hypothese, je ne l'ai pas verifiee dans le code du simulateur.
+- Le journal du moteur montre un seul passage de rendu (Overlay2D) : la salle n'est pas encore dessinee. Le temps de travail de 0.094 ms ne mesure donc pas encore le cout du rendu de la salle.
+- La distance entre les deux yeux reste egale a l'IPD a 1.490e-08 m pres. C'est l'arrondi des float32.
+- Prediction : erreur d'orientation moyenne 2.687e-01 degre avec, 4.378e-01 sans, sur 9294 images. 0.2687 / 0.4378 = 0.614 : elle retire 38.6 % de l'erreur sur cet essai. Le maximum est le meme dans les deux colonnes, 26.12 degres. Je n'ai fait qu'un essai, avec mes propres gestes : je ne compare pas ce 38.6 % au chiffre de Yohan, dont les gestes ne sont pas les memes.
+
+Ce que la mesure ne dit pas : avec la synchronisation verticale, une image qui coute 0.1 ms et une image qui coute 10 ms durent toutes deux 16.667 ms ; le temps d'image mesure l'ecran, pas le programme. 5 des 25 images lentes (33.2 a 33.9 ms) sont proches de deux periodes (33.3 ms) et la pire, 49.979 ms, de trois (50.0 ms). Mon hypothese, non verifiee, est que ce sont des images qui ont manque leur rafraichissement d'ecran ; je n'ai pas cherche ce qui les a retardees. Les 874 images dont le temps de travail depasse deux fois la mediane (0.188 ms) restent sous 4.655 ms : je ne les ai pas isolees.
+
+Carte graphique : Windows ne voit que l'Intel UHD Graphics 620. Toutes les mesures de ma section sont faites sur cette carte.
