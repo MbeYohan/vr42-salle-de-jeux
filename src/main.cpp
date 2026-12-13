@@ -261,6 +261,10 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] API graphique : %s ; systeme XR : %s ; IPD demande : %.4f m ; image dessinee %s prediction\n",
 				 NkGraphicsApiName(devInit.api), session->GetSystemInfo().systemName, ipdDemande,
 				 sansPrediction ? "sans" : "avec");
+	// Les réglages du simulateur lus dans l'environnement (NK_XR_SIM_LATENCY_MS, NK_XR_SIM_HZ) : sans cette ligne,
+	// rien dans le journal ne dit avec quelle latence une mesure a été faite.
+	logger.Infof("[VR42] simulateur : latence %.1f ms, cadence annoncee %.1f Hz\n",
+				 (double)xd.simulator.latencySeconds * 1000.0, (double)xd.simulator.displayHz);
 
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
