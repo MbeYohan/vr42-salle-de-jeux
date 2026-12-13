@@ -1,5 +1,5 @@
 Application VR, jouable dans le simulateur, qui rebâtit à l'échelle 1 une salle de jeux de quartier mesurée par l'équipe.
-Elle forme une nouvelle personne à l'ouverture : prendre le matériel dans l'armoire et le poser aux quatre postes.
+Elle forme une nouvelle personne à l'ouverture : prendre le matériel là où il est rangé et le poser aux postes de la salle.
 Projet ANI-IA-5089, École nationale supérieure polytechnique de Yaoundé, décembre 2026 à janvier 2027, en C++ sur Nkentseu, construit avec Jenga.
 
 ## Construire
