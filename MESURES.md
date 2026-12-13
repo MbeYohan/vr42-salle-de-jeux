@@ -35,4 +35,62 @@ Ce que j'ai vérifié :
 
 Ce que la mesure ne dit pas : avec la synchronisation verticale, une image qui coûte 1 ms et une image qui coûte 6 ms durent toutes deux 6.944 ms. Pour comparer au budget du cours (à 72 Hz, 13.9 - 8 = 5.9 ms pour le code), il faut mesurer le temps de travail de l'image, sans l'attente de l'écran. Règle générale : un temps d'image égal à la période de l'écran mesure l'écran, pas le programme.
 
+## Prédiction active et inactive, Yohan Mbe
+
+La prédiction retire 60 % de l'erreur d'orientation moyenne et ne coûte rien de mesurable : 1.603e-01 degré avec, 4.042e-01 degré sans, sur les mêmes 6052 images. Le temps d'image ne bouge pas : 6.944 ms dans les deux cas.
+
+Machine : la même que plus haut. Programme : VR42 du commit d9b8d3d, Release, Vulkan, simulateur NKXR sans latence ajoutée. Date : 13 décembre 2026, 01 h 37 et 01 h 38, journaux `logs/app_2026-12-13_013724_28944.log` (image dessinée avec prédiction) et `logs/app_2026-12-13_013807_11000.log` (lancé avec `--sans-prediction`).
+
+Méthode : à chaque image, le programme demande deux poses au simulateur. La première est celle de maintenant (`NkXrSession::Now()`), la seconde celle prédite pour l'instant où l'image sera vue (`predictedDisplayTime`). Il garde les deux avec cet instant. Quand l'instant est passé, il mesure l'angle entre chacune et l'orientation mesurée alors. L'angle se calcule par `2 atan2(|partie vectorielle|, |w|)` de la rotation `conj(a) * b`. Avec `acos` du produit scalaire, un angle de moins de 0.05 degré s'arrondit à zéro en `float32`. Le temps de travail va de la fin de `WaitFrame` jusqu'à `Present`, sans l'attente de `BeginFrame`. Pendant environ 1 minute par essai, Yohan a tourné la tête à la souris, gestes lents et rapides.
+
+Sortie telle quelle, image dessinée avec prédiction :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] 6055 images, vues localisees : 6055
+[VR42] ecart max entre IPD demande et distance des yeux : 4.023e-07 m
+[VR42] temps d'image sur 6025 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.935 ms, centile 99 7.550 ms, pire 8.180 ms (image 3062)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 6025 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.015 ms, mediane 0.014 ms, centile 99 0.033 ms, pire 0.083 ms (image 4097)
+[VR42]   157 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.581 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 1.603e-01 deg, mediane 1.067e-06 deg, max 7.738e+00 deg, sur 6052 images
+[VR42]   sans prediction : moyenne 4.042e-01 deg, mediane 1.067e-06 deg, max 9.122e+00 deg, sur 6052 images
+```
+
+Sortie telle quelle, image dessinée sans prédiction :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee sans prediction
+[VR42] 6560 images, vues localisees : 6560
+[VR42] ecart max entre IPD demande et distance des yeux : 6.780e-07 m
+[VR42] temps d'image sur 6530 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.937 ms, centile 99 7.589 ms, pire 8.789 ms (image 3649)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 6530 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.016 ms, mediane 0.015 ms, centile 99 0.034 ms, pire 0.251 ms (image 3649)
+[VR42]   205 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.646 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 1.812e-01 deg, mediane 9.118e-07 deg, max 7.111e+00 deg, sur 6557 images
+[VR42]   sans prediction : moyenne 4.645e-01 deg, mediane 9.118e-07 deg, max 7.448e+00 deg, sur 6557 images
+```
+
+Calculs :
+- Premier essai : 1.603e-01 / 4.042e-01 = 0.397, la prédiction garde 39.7 % de l'erreur et en retire 60.3 %.
+- Second essai : 1.812e-01 / 4.645e-01 = 0.390, elle en retire 61.0 %.
+- Temps de travail : 0.015 ms avec, 0.016 ms sans. Les deux appels à `LocateViews` par image ne se voient pas.
+
+Ce que j'ai vérifié :
+- Les deux erreurs sont mesurées dans les deux essais, sur les mêmes images et le même geste. `--sans-prediction` ne change que la pose dessinée, pas la mesure : les deux essais donnent le même rapport, à 0.7 point près.
+- La médiane, de l'ordre de 1e-06 degré, vient des images où la tête ne bouge pas. C'est l'arrondi des `float32`, pas une erreur de prédiction. La moyenne mélange ces images immobiles et les gestes : elle sous-estime l'erreur pendant un geste.
+- Le maximum reste fort avec prédiction : 7.738 degrés contre 9.122. Explication probable, non vérifiée image par image : au début d'un geste rapide, la vitesse connue est encore nulle, et la prédiction, qui suppose la vitesse constante, ne peut pas deviner le départ.
+
+Ce que la mesure ne dit pas : la vraie pose est inconnue, on la remplace par la pose mesurée après coup, jugée en moyenne 3.6 ms après l'instant visé. Ce retard ajoute de l'erreur aux deux colonnes. Le temps de travail ne compte que le processeur : le dessin sur la carte graphique se fait ensuite et n'est pas mesuré. Règle générale : une prédiction se juge à l'instant qu'elle vise, pas à l'image suivante. Ici, la juger une image trop tôt la faisait paraître pire que rien : 5.988e-01 degré avec contre 4.167e-01 sans, dans un essai de 300 images lancé avec la première version du code, avant la correction.
+
+## Carte graphique
+
 Le moteur n'a vu qu'une carte, l'Intel UHD Graphics. La carte dédiée de la machine, une NVIDIA GeForce RTX 3070 Laptop GPU, est présente sur le bus PCI avec son pilote 32.0.16.1074, mais Windows l'a arrêtée (code 43, `CM_PROB_FAILED_POST_START`, relevé le 13 décembre 2026 par `Get-PnpDevice`). Toutes les mesures de ce fichier sont faites sur la carte intégrée.
