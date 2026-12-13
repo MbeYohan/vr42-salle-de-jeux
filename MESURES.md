@@ -91,6 +91,43 @@ Ce que j'ai vérifié :
 
 Ce que la mesure ne dit pas : la vraie pose est inconnue, on la remplace par la pose mesurée après coup, jugée en moyenne 3.6 ms après l'instant visé. Ce retard ajoute de l'erreur aux deux colonnes. Le temps de travail ne compte que le processeur : le dessin sur la carte graphique se fait ensuite et n'est pas mesuré. Règle générale : une prédiction se juge à l'instant qu'elle vise, pas à l'image suivante. Ici, la juger une image trop tôt la faisait paraître pire que rien : 5.988e-01 degré avec contre 4.167e-01 sans, dans un essai de 300 images lancé avec la première version du code, avant la correction.
 
+## Prédiction avec 20 ms de latence simulée, Yohan Mbe
+
+Avec 20 ms de latence, la prédiction ne retire plus que 31 % de l'erreur moyenne : 2.136e+00 degrés avec, 3.081e+00 sans, sur 9941 images.
+
+Machine : la même. Programme : VR42 du commit 11a139b, Release, Vulkan, lancé avec `NK_XR_SIM_LATENCY_MS=20`. Date : 13 décembre 2026, 01 h 43, journal `logs/app_2026-12-13_014340_6376.log`. Méthode : celle de la section précédente, environ 1 minute de gestes de tête à la souris.
+
+Sortie telle quelle :
+
+```
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] simulateur : latence 20.0 ms, cadence annoncee 72.0 Hz
+[VR42] 9944 images, vues localisees : 9944
+[VR42] ecart max entre IPD demande et distance des yeux : 2.980e-08 m
+[VR42] temps d'image sur 9914 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.937 ms, centile 99 7.591 ms, pire 21.977 ms (image 8343)
+[VR42]   1 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 9914 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.016 ms, mediane 0.015 ms, centile 99 0.034 ms, pire 0.310 ms (image 5574)
+[VR42]   312 images lentes (plus de 2 fois la mediane)
+[VR42] prediction : la pose est demandee en moyenne 13.888 ms dans le futur
+[VR42] erreur d'orientation a l'instant vise (jugee en moyenne 3.596 ms apres cet instant) :
+[VR42]   avec prediction : moyenne 2.136e+00 deg, mediane 9.030e-01 deg, max 4.181e+01 deg, sur 9941 images
+[VR42]   sans prediction : moyenne 3.081e+00 deg, mediane 1.538e+00 deg, max 4.181e+01 deg, sur 9941 images
+```
+
+Calcul : 2.136e+00 / 3.081e+00 = 0.693, la prédiction retire 30.7 % de l'erreur, contre 60.3 % sans latence.
+
+Ce que j'ai vérifié :
+- La latence est bien active : le journal l'écrit (`latence 20.0 ms`).
+- La médiane n'est plus proche de zéro (9.030e-01 degré) : la tête a bougé pendant la plus grande partie de l'essai.
+- Le maximum, 4.181e+01 degrés, est le même dans les deux colonnes : sur cette image, la prédiction n'a rien changé. Une seule image le porte, je ne l'ai pas isolée.
+- Le temps d'image ne change pas avec la latence : 6.944 ms. La latence simulée vieillit la pose, elle ne ralentit pas la boucle.
+
+Ce que la mesure ne dit pas : la pose de référence vient du même simulateur, avec la même latence de 20 ms. On ne compare donc pas à la vraie tête, seulement à ce que le simulateur rend plus tard. Les gestes ne sont pas les mêmes d'un essai à l'autre : on compare avec et sans prédiction à l'intérieur d'un essai, pas les essais entre eux. Pour rejouer le même geste, il faudrait un geste écrit dans le code, comme au sprint 7.
+
+Hypothèse, à vérifier avec un geste écrit dans le code : la prédiction aide d'autant moins que la latence à rattraper dépasse l'horizon pour lequel elle prédit. Ici, elle prédit 13.888 ms plus loin, pour 20 ms de retard ajouté.
+
 ## Carte graphique
 
 Le moteur n'a vu qu'une carte, l'Intel UHD Graphics. La carte dédiée de la machine, une NVIDIA GeForce RTX 3070 Laptop GPU, est présente sur le bus PCI avec son pilote 32.0.16.1074, mais Windows l'a arrêtée (code 43, `CM_PROB_FAILED_POST_START`, relevé le 13 décembre 2026 par `Get-PnpDevice`). Toutes les mesures de ce fichier sont faites sur la carte intégrée.
