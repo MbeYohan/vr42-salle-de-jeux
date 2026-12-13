@@ -215,3 +215,64 @@ Ce que j'ai verifie :
 Ce que la mesure ne dit pas : avec la synchronisation verticale, une image qui coute 0.1 ms et une image qui coute 10 ms durent toutes deux 16.667 ms ; le temps d'image mesure l'ecran, pas le programme. 5 des 25 images lentes (33.2 a 33.9 ms) sont proches de deux periodes (33.3 ms) et la pire, 49.979 ms, de trois (50.0 ms). Mon hypothese, non verifiee, est que ce sont des images qui ont manque leur rafraichissement d'ecran ; je n'ai pas cherche ce qui les a retardees. Les 874 images dont le temps de travail depasse deux fois la mediane (0.188 ms) restent sous 4.655 ms : je ne les ai pas isolees.
 
 Carte graphique : Windows ne voit que l'Intel UHD Graphics 620. Toutes les mesures de ma section sont faites sur cette carte.
+
+## Deux backends, Vulkan et DirectX 11, Yohan Mbe
+
+Le programme tourne sur les deux backends sans aucune ligne d'erreur ni d'avertissement dans le journal : 2001 images en Vulkan, 1805 en DirectX 11. Le temps d'image est le même, 6.938 ms et 6.943 ms de médiane, la période de mon écran à 144 Hz.
+
+Machine : la même (Acer Nitro AN515-57, carte Intel UHD Graphics). Programme : VR42 construit le 13 décembre à 01 h 43 depuis `src/main.cpp` du commit 11a139b, Release, simulateur NKXR sans latence ajoutée. Date : 13 décembre 2026, 20 h 55, journaux `logs/app_2026-12-13_205510_8880.log` (Vulkan) et `logs/app_2026-12-13_205531_32816.log` (DirectX 11).
+
+Méthode : le backend se choisit avec la variable `NK_GFX_BACKEND`, lue par le kit au démarrage.
+
+```
+$env:NK_GFX_BACKEND="vulkan"; .\Build\Bin\Release-Windows\VR42\VR42.exe --images 3000
+$env:NK_GFX_BACKEND="dx11"; .\Build\Bin\Release-Windows\VR42\VR42.exe --images 3000
+```
+
+J'ai fermé chaque fenêtre avant les 3000 images, après 14 s et 13 s environ, en tournant la tête à la souris.
+
+Extrait du journal Vulkan, lignes recopiées sans changement :
+
+```
+[NkDeviceFactory] NK_GFX_BACKEND : Vulkan essaye en premier
+[NkRHI_VK] carte retenue : Intel(R) UHD Graphics (integree, 1 carte(s) vue(s) ; NK_GPU pour en choisir une autre)
+[NkDeviceFactory] CreateAutoDetect: API selectionnee = Vulkan
+[VR42] API graphique : Vulkan ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] simulateur : latence 0.0 ms, cadence annoncee 72.0 Hz
+[VR42] 2001 images, vues localisees : 2001
+[VR42] ecart max entre IPD demande et distance des yeux : 2.384e-07 m
+[VR42] temps d'image sur 1971 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.938 ms, centile 99 7.592 ms, pire 8.226 ms (image 955)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 1971 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.016 ms, mediane 0.014 ms, centile 99 0.035 ms, pire 0.369 ms (image 630)
+[VR42]   89 images lentes (plus de 2 fois la mediane)
+```
+
+Extrait du journal DirectX 11, lignes recopiées sans changement :
+
+```
+[NkDeviceFactory] NK_GFX_BACKEND : DirectX 11 essaye en premier
+[NkRHI_DX11] Initialise (958?472)
+[NkDeviceFactory] Device RHI cree: DirectX 11 | caps non disponibles
+[NkDeviceFactory] CreateAutoDetect: API selectionnee = DirectX 11
+[VR42] API graphique : DirectX 11 ; systeme XR : NKXR Simulator ; IPD demande : 0.0630 m ; image dessinee avec prediction
+[VR42] simulateur : latence 0.0 ms, cadence annoncee 72.0 Hz
+[VR42] 1805 images, vues localisees : 1805
+[VR42] ecart max entre IPD demande et distance des yeux : 1.043e-07 m
+[VR42] temps d'image sur 1775 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.948 ms, mediane 6.943 ms, centile 99 7.183 ms, pire 13.622 ms (image 54)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 1775 images (les 30 premieres ecartees) :
+[VR42]   moyenne 0.011 ms, mediane 0.011 ms, centile 99 0.029 ms, pire 0.058 ms (image 917)
+[VR42]   30 images lentes (plus de 2 fois la mediane)
+```
+
+Ce que j'ai vérifié :
+- Le backend demandé est bien celui utilisé. `NK_GFX_BACKEND` ne fait qu'essayer une API en premier : si elle échoue, le kit en prend une autre. La ligne `API selectionnee` du kit et la ligne `API graphique` de mon programme disent la même API dans les deux essais.
+- Aucune ligne `[ERR]` ni `[WRN]` dans les deux journaux (compté avec `grep`).
+- Contrôle par l'horloge du journal : en Vulkan, 14.099 s pour 2001 images, soit 7.046 ms par image, chauffe comprise. En DirectX 11, 12.747 s pour 1805 images, soit 7.062 ms.
+- Démarrage : 0.220 s en Vulkan, de la création de la session à la fin de l'initialisation du renderer, contre 1.957 s en DirectX 11. Dans le journal DirectX 11, 1.888 s séparent deux lignes d'enregistrement du cache des nuanceurs de `Render2D`. Hypothèse, non vérifiée : c'est la compilation des nuanceurs pour DirectX 11 au premier lancement, et un second lancement serait plus court.
+- La pire image en DirectX 11, 13.622 ms (image 54), vaut presque deux périodes d'écran (2 x 6.944 = 13.888 ms) : une image a manqué un rafraîchissement, juste après la chauffe. Une seule sur 1775.
+
+Ce que la mesure ne dit pas : « aucune erreur dans le journal » ne prouve pas que les images sont soumises sans erreur. La couche de validation Vulkan n'apparaît pas dans la liste des couches chargées, donc une mauvaise utilisation de Vulkan ne serait pas signalée. Le journal DirectX 11 ne nomme pas la carte utilisée. Le temps de travail ne compte que le processeur : il ne compare pas le coût des deux backends sur la carte graphique. Avec la synchronisation verticale, les deux backends donnent la période de l'écran, quel que soit leur coût. Règle générale : pour comparer deux backends, il faut mesurer le temps de la carte graphique, pas le temps d'image.
