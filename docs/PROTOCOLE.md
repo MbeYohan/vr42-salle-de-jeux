@@ -1,12 +1,12 @@
 # Protocole de l'étude
 
-Nous comparons deux modes de déplacement, le déplacement continu et le saut, sur la même tâche chronométrée : préparer les quatre postes de la salle avec le matériel rangé dans l'armoire. 6 personnes font la tâche une fois avec chaque mode.
+Nous comparons deux modes de déplacement, le déplacement continu et le saut, sur la même tâche chronométrée : préparer les postes de la salle avec le matériel là où il est rangé. 6 personnes font la tâche une fois avec chaque mode.
 
 Ce protocole est commité avant la première passation. Nous ne le modifions plus ensuite. Une erreur découverte pendant les passations s'écrit dans docs/ETUDE.md, comme erreur, sans retoucher ce fichier. Le hash du commit de ce protocole sera noté dans docs/ETUDE.md.
 
 ## Ce que nous cherchons à savoir
 
-Avec quel mode une personne qui n'a jamais utilisé l'application prépare-t-elle les quatre postes le plus vite, avec le moins de collisions et d'erreurs de pose, et le moins d'inconfort ?
+Avec quel mode une personne qui n'a jamais utilisé l'application prépare-t-elle les postes de la salle le plus vite, avec le moins de collisions et d'erreurs de pose, et le moins d'inconfort ?
 
 ## Les deux modes
 
@@ -14,7 +14,7 @@ Déplacement continu : la personne glisse dans la salle au clavier (Z avant, S a
 
 Saut : la personne vise un point du sol et y apparaît d'un coup, sans glisser. Elle tourne la tête à la souris.
 
-Les deux modes passent par la même fonction qui dit si une position est permise. Les joueurs assis, les tables, les murs et l'armoire sont des obstacles. Un déplacement continu s'arrête contre eux. Un saut vers un point interdit est refusé. Aucun des deux modes ne contourne cette fonction : sinon la comparaison avantagerait celui qui traverse.
+Les deux modes passent par la même fonction qui dit si une position est permise. Les joueurs assis, les meubles et les murs sont des obstacles. Un déplacement continu s'arrête contre eux. Un saut vers un point interdit est refusé. Aucun des deux modes ne contourne cette fonction : sinon la comparaison avantagerait celui qui traverse.
 
 ## Les personnes
 
@@ -36,11 +36,11 @@ Durée prévue : 20 à 30 minutes. Toutes les passations se font sur la même ma
 
 Ordre des modes : P1, P3 et P5 commencent par le continu. P2, P4 et P6 commencent par le saut. Le second essai profite de la salle déjà vue : l'alternance répartit cet avantage entre les deux modes.
 
-Même départ pour chaque essai : debout à l'entrée de la salle, tourné vers l'intérieur, l'armoire fermée et tout le matériel rangé à sa place d'origine. La salle, l'armoire et la place du matériel sont les mêmes à chaque essai.
+Même départ pour chaque essai : debout à l'entrée de la salle, tourné vers l'intérieur, tout le matériel rangé à sa place d'origine. La salle et la place du matériel sont les mêmes à chaque essai.
 
 ## La consigne, lue mot pour mot
 
-« Tu es dans une salle de jeux qui va ouvrir. Dans l'armoire, il y a le matériel des quatre postes. Ton travail : prendre chaque objet dans l'armoire et le poser à sa place, à son poste. Le chrono démarre quand tu bouges pour la première fois et s'arrête quand le dernier objet est posé. Va aussi vite que tu peux, sans te presser au point de mal poser. Tu peux arrêter à tout moment si tu ne te sens pas bien. »
+« Tu es dans une salle de jeux qui va ouvrir. Le matériel des postes est rangé dans la salle. Ton travail : prendre chaque objet là où il est rangé et le poser à sa place, à son poste. Le chrono démarre quand tu bouges pour la première fois et s'arrête quand le dernier objet est posé. Va aussi vite que tu peux, sans te presser au point de mal poser. Tu peux arrêter à tout moment si tu ne te sens pas bien. »
 
 Ce que nous ne disons pas : quel mode nous pensons le meilleur, l'ordre dans lequel préparer les postes, le temps des autres personnes.
 
