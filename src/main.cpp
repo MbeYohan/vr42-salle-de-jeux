@@ -11,6 +11,8 @@
 // Arguments (facultatifs) :
 //   --ipd M      écart interpupillaire en mètres (défaut 0.063)
 //   --images N   s'arrête seul après N images
+//   --sans-prediction   dessine avec la pose de maintenant au lieu de la pose prédite
+// Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
 
 #include "NKWindow/NKMain.h"
 #include "NKWindow/Core/NkWindow.h"
@@ -123,11 +125,11 @@ namespace {
 	// régime normal. On les écarte des statistiques.
 	constexpr usize kChauffe = 30;
 
-	// Médiane, centile 99, pire image et images lentes, à partir de la durée de chaque image en ms.
-	// temps[i] est la durée de l'image i + 1.
-	void AfficherTempsImage(const NkVector<float64> &temps) {
+	// Médiane, centile 99, pire image et images lentes, à partir d'une durée par image en ms.
+	// temps[i] est la durée de l'image i + 1. nom dit ce qui est mesuré.
+	void AfficherTemps(const char *nom, const NkVector<float64> &temps) {
 		if (temps.Size() <= kChauffe) {
-			logger.Infof("[VR42] temps d'image : %llu images seulement, il en faut plus de %llu\n",
+			logger.Infof("[VR42] %s : %llu images seulement, il en faut plus de %llu\n", nom,
 						 (unsigned long long)temps.Size(), (unsigned long long)kChauffe);
 			return;
 		}
@@ -145,7 +147,7 @@ namespace {
 		const usize n = tries.Size();
 		const float64 mediane = tries[(n - 1) / 2];
 		const float64 centile99 = tries[(n - 1) * 99 / 100];
-		logger.Infof("[VR42] temps d'image sur %llu images (les %llu premieres ecartees) :\n", (unsigned long long)n,
+		logger.Infof("[VR42] %s sur %llu images (les %llu premieres ecartees) :\n", nom, (unsigned long long)n,
 					 (unsigned long long)kChauffe);
 		logger.Infof("[VR42]   moyenne %.3f ms, mediane %.3f ms, centile 99 %.3f ms, pire %.3f ms (image %llu)\n",
 					 somme / (float64)n, mediane, centile99, temps[pire], (unsigned long long)(pire + 1));
@@ -160,6 +162,27 @@ namespace {
 			}
 		}
 		logger.Infof("[VR42]   %llu images lentes (plus de 2 fois la mediane)\n", (unsigned long long)lentes);
+	}
+
+	// L'angle entre deux orientations, en degrés. On passe par la rotation qui mène de a à b
+	// (conj(a) * b) et par atan2 : avec acos du produit scalaire, un angle de moins de 0.05 degré
+	// s'arrondirait à zéro en float32, et l'erreur de prédiction se mesure justement en centièmes de degré.
+	float64 AngleDegres(const NkQuatf &a, const NkQuatf &b) {
+		const NkQuatf r = a.Conjugate() * b;
+		const float64 vecteur = math::NkSqrt((float64)r.x * r.x + (float64)r.y * r.y + (float64)r.z * r.z);
+		const float64 scalaire = math::NkFabs((float64)r.w);
+		return math::NkDegreesFromRadians(2.0 * math::NkAtan2(vecteur, scalaire));
+	}
+
+	// Moyenne, médiane et maximum d'une liste d'erreurs en degrés, en notation scientifique.
+	void AfficherErreur(const char *nom, NkVector<float64> erreurs) {
+		if (erreurs.Empty()) return;
+		float64 somme = 0.0;
+		for (usize i = 0; i < erreurs.Size(); ++i) somme += erreurs[i];
+		NkSort(erreurs.Data(), erreurs.Data() + erreurs.Size());
+		const usize n = erreurs.Size();
+		logger.Infof("[VR42]   %s : moyenne %.3e deg, mediane %.3e deg, max %.3e deg, sur %llu images\n", nom,
+					 somme / (float64)n, erreurs[(n - 1) / 2], erreurs[n - 1], (unsigned long long)n);
 	}
 
 	uint64 LireImages(const NkEntryState &state) {
@@ -179,11 +202,20 @@ namespace {
 		return 0.063f;
 	}
 
+	// Vrai si l'option nom est sur la ligne de commande (par exemple --sans-prediction).
+	bool LireDrapeau(const NkEntryState &state, const char *nom) {
+		for (usize i = 0; i < state.args.Size(); ++i) {
+			if (state.args[i] == nom) return true;
+		}
+		return false;
+	}
+
 } // namespace
 
 int nkmain(const NkEntryState &state) {
 	const uint64 imagesMax = LireImages(state);
 	const float32 ipdDemande = LireIpd(state);
+	const bool sansPrediction = LireDrapeau(state, "--sans-prediction");
 
 	NkWindowConfig cfg;
 	cfg.title = "VR-42 (simulateur NKXR)";
@@ -226,8 +258,9 @@ int nkmain(const NkEntryState &state) {
 		NkDeviceFactory::Destroy(device);
 		return 4;
 	}
-	logger.Infof("[VR42] API graphique : %s ; systeme XR : %s ; IPD demande : %.4f m\n", NkGraphicsApiName(devInit.api),
-				 session->GetSystemInfo().systemName, ipdDemande);
+	logger.Infof("[VR42] API graphique : %s ; systeme XR : %s ; IPD demande : %.4f m ; image dessinee %s prediction\n",
+				 NkGraphicsApiName(devInit.api), session->GetSystemInfo().systemName, ipdDemande,
+				 sansPrediction ? "sans" : "avec");
 
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
@@ -235,8 +268,20 @@ int nkmain(const NkEntryState &state) {
 	nkxr::NkXrView vues[nkxr::NK_XR_EYE_COUNT];
 	uint64 image = 0, vuesLocalisees = 0;
 	float32 ecartMax = 0.f; // le plus grand écart vu entre l'IPD demandé et la distance réelle des deux yeux
-	NkVector<float64> tempsImage; // durée de chaque image, en ms, d'un tour de boucle au suivant
+	NkVector<float64> tempsImage;  // durée de chaque image, en ms, d'un tour de boucle au suivant
+	NkVector<float64> tempsTravail; // en ms, de WaitFrame à Present, sans l'attente de l'écran dans BeginFrame
 	NkChrono chronoImage;
+	// Prédiction : à chaque image, on garde l'orientation prédite, l'orientation mesurée « maintenant » et
+	// l'instant visé. Quand cet instant est passé, on compare les deux à l'orientation mesurée alors.
+	// On ne compare pas à l'image suivante : le simulateur prédit pour 13.9 ms (72 Hz), l'écran en
+	// affiche une toutes les 6.9 ms (144 Hz), la prédiction serait jugée trop tôt.
+	struct Prediction {
+		nkxr::NkXrTime cible;
+		NkQuatf predite, mesuree;
+	};
+	NkVector<Prediction> enAttente;
+	usize prochaine = 0; // la plus ancienne prédiction pas encore jugée
+	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
@@ -254,11 +299,28 @@ int nkmain(const NkEntryState &state) {
 		bool vuesOk = false;
 		nkxr::NkXrFrameState fs;
 		const bool xrImage = session->WaitFrame(fs);
+		NkChrono chronoTravail; // part d'ici : l'attente de WaitFrame est finie
 		if (xrImage) {
 			session->BeginFrame();
 			const nkxr::NkXrSpace scene(nkxr::NkXrSpaceType::NK_XR_SPACE_STAGE);
-			vuesOk = session->LocateViews(scene, fs.predictedDisplayTime, vues);
+			// Deux poses par image : celle de maintenant, et celle prédite pour l'instant où l'image sera vue.
+			const nkxr::NkXrTime maintenant = nkxr::NkXrSession::Now();
+			nkxr::NkXrView vuesMaintenant[nkxr::NK_XR_EYE_COUNT], vuesPredites[nkxr::NK_XR_EYE_COUNT];
+			vuesOk = session->LocateViews(scene, maintenant, vuesMaintenant) &&
+					 session->LocateViews(scene, fs.predictedDisplayTime, vuesPredites);
 			if (vuesOk) {
+				// Juge les prédictions dont l'instant visé est passé. retard : de combien on le juge après.
+				while (prochaine < enAttente.Size() && enAttente[prochaine].cible <= maintenant) {
+					const Prediction &p = enAttente[prochaine];
+					erreurAvec.PushBack(AngleDegres(p.predite, vuesMaintenant[0].orientation));
+					erreurSans.PushBack(AngleDegres(p.mesuree, vuesMaintenant[0].orientation));
+					retard.PushBack((float64)(maintenant - p.cible) * 1e-6); // ns -> ms
+					++prochaine;
+				}
+				enAttente.PushBack({ fs.predictedDisplayTime, vuesPredites[0].orientation, vuesMaintenant[0].orientation });
+				avance.PushBack((float64)(fs.predictedDisplayTime - maintenant) * 1e-6);
+				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil)
+					vues[oeil] = sansPrediction ? vuesMaintenant[oeil] : vuesPredites[oeil];
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -266,7 +328,11 @@ int nkmain(const NkEntryState &state) {
 			}
 		}
 
+		// BeginFrame attend qu'une image de la chaîne d'affichage soit libre : c'est là qu'on attend l'écran.
+		// Le travail se compte en deux morceaux, avant et après cette attente.
+		const float64 travailAvant = chronoTravail.Elapsed().ToMilliseconds();
 		if (rEcran->BeginFrame()) {
+			NkChrono chronoDessin;
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil) {
 					if (vuesOk)
@@ -276,6 +342,7 @@ int nkmain(const NkEntryState &state) {
 									  { 0.2f, 0.05f, 0.05f, 1.f });
 				}
 			}
+			tempsTravail.PushBack(travailAvant + chronoDessin.Elapsed().ToMilliseconds());
 			rEcran->Present(); // Present AVANT EndFrame : Present soumet l'image
 			rEcran->EndFrame();
 		}
@@ -296,7 +363,22 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
-	AfficherTempsImage(tempsImage);
+	AfficherTemps("temps d'image", tempsImage);
+	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
+	if (!avance.Empty()) {
+		float64 somme = 0.0;
+		for (usize i = 0; i < avance.Size(); ++i) somme += avance[i];
+		logger.Infof("[VR42] prediction : la pose est demandee en moyenne %.3f ms dans le futur\n",
+					 somme / (float64)avance.Size());
+	}
+	if (!retard.Empty()) {
+		float64 somme = 0.0;
+		for (usize i = 0; i < retard.Size(); ++i) somme += retard[i];
+		logger.Infof("[VR42] erreur d'orientation a l'instant vise (jugee en moyenne %.3f ms apres cet instant) :\n",
+					 somme / (float64)retard.Size());
+	}
+	AfficherErreur("avec prediction", erreurAvec);
+	AfficherErreur("sans prediction", erreurSans);
 	nkxr::NkXrSession::Destroy(session);
 	NkRenderer::Destroy(rEcran);
 	NkDeviceFactory::Destroy(device);
