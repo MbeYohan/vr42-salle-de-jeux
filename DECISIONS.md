@@ -27,3 +27,19 @@ Option A : comparer à l'image suivante, comme l'exercice 5 du sprint 7. Simple,
 Option B : garder les prédictions en attente avec leur instant visé, et ne les juger qu'une fois cet instant passé.
 
 Raison : avec l'option A, la prédiction paraissait pire que rien, 5.988e-01 degré avec contre 4.167e-01 sans, sur un essai de 300 images. Avec l'option B, elle retire 60.3 % de l'erreur (MESURES.md). L'option A ne mesurait pas la prédiction, elle mesurait l'écart entre deux cadences. Le prix : une liste de prédictions en attente, et un retard de jugement d'environ 3.6 ms après l'instant visé, qui ajoute un peu d'erreur aux deux colonnes.
+
+## Semaine 3 (14 au 20 décembre 2026)
+
+### Choisir la taille des lettres à partir des pixels, pas d'un degré
+
+Choix : une lettre du panneau doit couvrir 24 pixels à 1.5 m. Le programme en déduit sa hauteur, 63.7 mm. Je l'ai décidé le 20 décembre.
+
+Problème : la règle du cours donne à une lettre un degré d'angle, soit la distance divisée par 57. Elle ne dépend pas de l'écran. Le simulateur, dans ma fenêtre de 1600 x 800, n'en a que 9.87 (journal du 20 décembre). Une lettre d'un degré n'y fait que 10 pixels, la limite entre « pénible » et « illisible ».
+
+Option A : garder la règle d'un degré. Les lettres font 26 mm à 1.5 m, mais on les lit mal dans le simulateur.
+
+Option B : partir des pixels voulus. Pour un petit angle, pixels = hauteur / distance x pixels par radian, donc hauteur = distance x pixels voulus / pixels par radian. 1.5 x 24 / 565.5 = 0.0637 m.
+
+Raison : l'option B garde le panneau lisible sur l'écran où il est vraiment regardé. 24 pixels laissent une marge au-dessus du seuil de 20 du cours. Le prix : avec peu de pixels par degré, les lettres sont grandes et le panneau large (0.99 x 0.30 m pour deux lignes courtes). J'ai donc réduit le texte et agrandi la fenêtre. Sur un vrai casque à 20 pixels par degré, le même calcul rendrait des lettres deux fois plus petites, sans toucher au code.
+
+Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'image. Vers les bords, l'angle d'un pixel change, et une lettre au bord de la vue n'a pas exactement 24 pixels.
