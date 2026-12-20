@@ -30,6 +30,7 @@
 #include "NKRenderer/Tools/Render2D/NkRender2D.h"
 #include "NKRenderer/Tools/Text/NkTextRenderer.h"
 
+#include "NKAudio/NkAudio.h"
 #include "NKXR/NKXR.h"
 
 using namespace nkentseu;
@@ -377,6 +378,22 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] simulateur : latence %.1f ms, cadence annoncee %.1f Hz\n",
 				 (double)xd.simulator.latencySeconds * 1000.0, (double)xd.simulator.displayHz);
 
+	// Le son placé : un bruit rose en boucle, posé au centre du cube. Repris de mon exercice 10 du sprint 14.
+	audio::AudioEngine &moteur = audio::AudioEngine::Instance();
+	const bool audioOk = moteur.Initialize();
+	audio::AudioSample bruit = audio::AudioGenerator::GenerateNoise(2.0f, audio::WaveformType::NOISE_PINK);
+	audio::VoiceParams vp;
+	vp.looping = true;
+	vp.source3d.positional = true;
+	vp.source3d.position[0] = 0.f;
+	vp.source3d.position[1] = 0.5f;
+	vp.source3d.position[2] = -3.f;
+	vp.source3d.minDistance = 1.0f;
+	vp.source3d.maxDistance = 100.0f;
+	audio::AudioHandle voix = audioOk ? moteur.Play(bruit, vp) : audio::AudioHandle{};
+	logger.Infof("[VR42] son : moteur audio %s, source au centre du cube (0.0, 0.5, -3.0)\n",
+				 audioOk ? "demarre" : "absent");
+
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
 													  { demi, 0.f, demi, (float32)devInit.height } };
@@ -442,6 +459,15 @@ int nkmain(const NkEntryState &state) {
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
 				if (ecart > ecartMax) ecartMax = ecart;
+				// L'auditeur est la tête : sa position (le milieu des deux yeux) et son orientation, à chaque image.
+				// Sans l'orientation, le son ne tournerait pas avec la tête.
+				if (audioOk) {
+					const NkVec3f milieu = (vues[0].position + vues[1].position) * 0.5f;
+					const NkVec3f avant = vues[0].orientation * NkVec3f(0.f, 0.f, -1.f);
+					const NkVec3f haut = vues[0].orientation * NkVec3f(0.f, 1.f, 0.f);
+					moteur.SetListenerPosition(milieu.x, milieu.y, milieu.z);
+					moteur.SetListenerOrientation(avant.x, avant.y, avant.z, haut.x, haut.y, haut.z);
+				}
 				// Le champ de vision ne change pas : la taille du panneau se calcule une fois, à la première vue.
 				if (!panneauPret) {
 					taillePanneau = CalculerPanneau(rEcran->GetTextRenderer(), vues[0], panneaux[0]);
@@ -507,6 +533,7 @@ int nkmain(const NkEntryState &state) {
 	}
 	AfficherErreur("avec prediction", erreurAvec);
 	AfficherErreur("sans prediction", erreurSans);
+	if (audioOk) moteur.Shutdown();
 	nkxr::NkXrSession::Destroy(session);
 	NkRenderer::Destroy(rEcran);
 	NkDeviceFactory::Destroy(device);
