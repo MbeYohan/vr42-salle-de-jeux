@@ -28,6 +28,7 @@
 #include "NKRHI/Core/NkDeviceFactory.h"
 #include "NKRenderer/NkRenderer.h"
 #include "NKRenderer/Tools/Render2D/NkRender2D.h"
+#include "NKRenderer/Tools/Text/NkTextRenderer.h"
 
 #include "NKXR/NKXR.h"
 
@@ -119,6 +120,116 @@ namespace {
 									  { 6, 7 }, { 7, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
 		for (int32 a = 0; a < 12; ++a) Segment(r2d, vue, p, c[aretes[a][0]], c[aretes[a][1]], orange);
 		r2d->DrawRect({ p.x, p.y, p.l, p.h }, { 0.5f, 0.5f, 0.55f, 1.f }, 1.f);
+	}
+
+	// Le panneau de consignes, ancré dans la salle : il reste à sa place quand la tête tourne.
+	constexpr float32 kPanneauX = -0.6f, kPanneauY = 1.7f, kPanneauZ = -1.5f; // centre, en mètres
+	constexpr float32 kDistanceLecture = 1.5f; // la distance pour laquelle on choisit la taille des lettres
+	constexpr float32 kPixelsVises = 24.f;     // le cours : une lettre se lit sans effort à partir de 20 pixels
+	constexpr float32 kMarge = 0.03f;          // entre le texte et le bord du panneau, en mètres
+	constexpr int32 kLignes = 2;
+	const char *const kConsignes[kLignes] = { "Prends un objet", "Pose-le a son poste" };
+
+	// La taille du panneau dans la salle, en mètres, calculée une fois à partir du texte.
+	struct TaillePanneau {
+		float32 lettre;  // hauteur d'une majuscule
+		float32 ligne;   // taille de police : hauteur d'une ligne, une majuscule en fait environ 70 %
+		float32 largeur, hauteur;
+	};
+
+	float32 PixelsParRadian(const nkxr::NkXrView &vue, const Panneau &p) {
+		return p.h / (math::NkTan(vue.fov.angleUp) - math::NkTan(vue.fov.angleDown));
+	}
+
+	// La largeur d'une lettre, en tailles de police (la police à la taille 100, divisée par 100).
+	float32 LargeurLettre(NkTextRenderer *texte, char c) {
+		const char lettre[2] = { c, 0 };
+		return texte->CalcTextWidth(lettre, texte->GetDefaultFont(), 100.f) / 100.f;
+	}
+
+	// La lettre doit couvrir kPixelsVises à kDistanceLecture. La règle du cours (distance / 57, un degré)
+	// ne donnerait que 10 pixels dans notre fenêtre : on part donc des pixels voulus.
+	// Pour un petit angle : pixels = hauteur / distance * pixels par radian.
+	// La largeur vient du texte, mesuré lettre par lettre comme il est écrit : il ne déborde pas du cadre.
+	TaillePanneau CalculerPanneau(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p) {
+		TaillePanneau t;
+		t.lettre = kDistanceLecture * kPixelsVises / PixelsParRadian(vue, p);
+		t.ligne = t.lettre / 0.7f;
+		float32 plusLongue = 0.f;
+		for (int32 i = 0; i < kLignes; ++i) {
+			float32 l = 0.f;
+			for (const char *c = kConsignes[i]; *c != 0; ++c) l += LargeurLettre(texte, *c);
+			if (l > plusLongue) plusLongue = l;
+		}
+		t.largeur = plusLongue * t.ligne + 2.f * kMarge;
+		t.hauteur = (float32)kLignes * t.ligne * 1.3f + 2.f * kMarge; // 1.3 : la ligne et l'espace qui la suit
+		return t;
+	}
+
+	// Garde la partie d'un polygone convexe qui est du bon côté de la verticale x = limite
+	// (gauche : on garde x <= limite). Chaque côté qui traverse la verticale y est coupé (Sutherland-Hodgman).
+	// Rend le nombre de sommets gardés.
+	int32 CouperVertical(const NkVec2f *entree, int32 n, NkVec2f *sortie, float32 limite, bool gauche) {
+		int32 m = 0;
+		for (int32 i = 0; i < n; ++i) {
+			const NkVec2f a = entree[i], b = entree[(i + 1) % n];
+			const bool aDedans = gauche ? a.x <= limite : a.x >= limite;
+			const bool bDedans = gauche ? b.x <= limite : b.x >= limite;
+			if (aDedans) sortie[m++] = a;
+			if (aDedans != bDedans) {
+				const float32 t = (limite - a.x) / (b.x - a.x);
+				sortie[m++] = { limite, a.y + (b.y - a.y) * t };
+			}
+		}
+		return m;
+	}
+
+	// Écrit une ligne lettre par lettre, chaque lettre à sa place dans la salle et à la taille de sa distance :
+	// le texte suit la perspective du panneau. PushClip du kit ne découpe pas ce texte dans notre programme
+	// (vu à l'écran) : une lettre qui sortirait de la moitié de fenêtre de cet oeil est sautée.
+	void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position,
+					 const char *ligne, float32 hauteurLigne) {
+		const NkFontHandle police = texte->GetDefaultFont();
+		for (const char *c = ligne; *c != 0; ++c) {
+			const NkVec3f local = VersOeil(vue, position);
+			if (local.z <= -kProche) {
+				const float32 taille = hauteurLigne / -local.z * PixelsParRadian(vue, p);
+				const NkVec2f e = Projeter(vue, p, local);
+				const char lettre[2] = { *c, 0 };
+				if (e.x >= p.x && e.x + LargeurLettre(texte, *c) * taille <= p.x + p.l)
+					texte->DrawText(e, lettre, police, taille, 0xFFFFFFFF);
+			}
+			position.x += LargeurLettre(texte, *c) * hauteurLigne;
+		}
+	}
+
+	void DessinerPanneau(NkRender2D *r2d, NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p,
+						 const TaillePanneau &t) {
+		const float32 mx = t.largeur * 0.5f, my = t.hauteur * 0.5f;
+		const NkVec3f coins[4] = { { kPanneauX - mx, kPanneauY + my, kPanneauZ }, { kPanneauX + mx, kPanneauY + my, kPanneauZ },
+								   { kPanneauX + mx, kPanneauY - my, kPanneauZ }, { kPanneauX - mx, kPanneauY - my, kPanneauZ } };
+		// Rien n'est dessiné si un coin passe derrière l'oeil : sa projection n'aurait plus de sens.
+		NkVec2f ecran[4];
+		for (int32 i = 0; i < 4; ++i) {
+			const NkVec3f local = VersOeil(vue, coins[i]);
+			if (local.z > -kProche) return;
+			ecran[i] = Projeter(vue, p, local);
+		}
+		// Le fond : le quadrilatère projeté (un trapèze quand la tête tourne), coupé aux deux bords de cet oeil,
+		// puis rempli en triangles qui partent tous du premier sommet.
+		NkVec2f a[8], b[8];
+		int32 n = CouperVertical(ecran, 4, a, p.x, false);
+		n = CouperVertical(a, n, b, p.x + p.l, true);
+		for (int32 i = 1; i + 1 < n; ++i) r2d->FillTriangle(b[0], b[i], b[i + 1], { 0.10f, 0.16f, 0.30f, 1.f });
+		const NkVec4f bord = { 0.85f, 0.85f, 0.90f, 1.f };
+		for (int32 i = 0; i < 4; ++i) Segment(r2d, vue, p, coins[i], coins[(i + 1) % 4], bord);
+
+		// DrawText place le texte sur sa ligne de base (le bas des lettres sans jambage), pas sur son haut :
+		// la première ligne de base est donc une hauteur de ligne sous le haut du texte.
+		for (int32 i = 0; i < kLignes; ++i) {
+			const float32 base = kPanneauY + my - kMarge - t.ligne * (1.f + 1.3f * (float32)i);
+			EcrireLigne(texte, vue, p, { kPanneauX - mx + kMarge, base, kPanneauZ }, kConsignes[i], t.ligne);
+		}
 	}
 
 	// Les premières images compilent les nuanceurs et créent les pipelines : elles ne disent rien du
@@ -219,8 +330,8 @@ int nkmain(const NkEntryState &state) {
 
 	NkWindowConfig cfg;
 	cfg.title = "VR-42 (simulateur NKXR)";
-	cfg.width = 960;
-	cfg.height = 480;
+	cfg.width = 1600; // assez de pixels par oeil pour qu'un panneau lisible garde une taille raisonnable
+	cfg.height = 800;
 	cfg.centered = true;
 	cfg.vsync = true;
 	NkWindow fenetre(cfg);
@@ -284,6 +395,8 @@ int nkmain(const NkEntryState &state) {
 		NkQuatf predite, mesuree;
 	};
 	NkVector<Prediction> enAttente;
+	TaillePanneau taillePanneau{};
+	bool panneauPret = false;
 	usize prochaine = 0; // la plus ancienne prédiction pas encore jugée
 	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
 	bool tourne = true;
@@ -329,6 +442,15 @@ int nkmain(const NkEntryState &state) {
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
 				if (ecart > ecartMax) ecartMax = ecart;
+				// Le champ de vision ne change pas : la taille du panneau se calcule une fois, à la première vue.
+				if (!panneauPret) {
+					taillePanneau = CalculerPanneau(rEcran->GetTextRenderer(), vues[0], panneaux[0]);
+					panneauPret = true;
+					const float32 pixelsParDegre = PixelsParRadian(vues[0], panneaux[0]) * 3.14159265f / 180.f;
+					logger.Infof("[VR42] panneau : lettre de %.1f mm, %.2f x %.2f m, a %.2f m ; %.2f pixels par degre\n",
+								 taillePanneau.lettre * 1000.f, taillePanneau.largeur, taillePanneau.hauteur, kDistanceLecture,
+								 pixelsParDegre);
+				}
 			}
 		}
 
@@ -339,9 +461,11 @@ int nkmain(const NkEntryState &state) {
 			NkChrono chronoDessin;
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil) {
-					if (vuesOk)
+					if (vuesOk) {
 						DessinerOeil(r2d, vues[oeil], panneaux[oeil]);
-					else
+						if (panneauPret)
+							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau);
+					} else
 						r2d->FillRect({ panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h },
 									  { 0.2f, 0.05f, 0.05f, 1.f });
 				}
