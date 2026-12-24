@@ -275,3 +275,60 @@ Ce que j'ai vérifié :
 Hypothèse réfutée : après un premier essai DirectX 11 qui démarrait en 1.957 s, j'ai supposé que c'était la compilation des nuanceurs au premier lancement, et qu'un second lancement irait plus vite grâce au cache. Le second lancement a mis 1.677 s, le troisième 1.317 s. Le démarrage lent revient à chaque fois. Je ne sais pas encore ce que fait le kit pendant ces 1.6 s.
 
 Ce que la mesure ne dit pas : « aucune erreur dans le journal » ne prouve pas que les images sont soumises sans erreur. La couche de validation Vulkan n'apparaît pas dans la liste des couches chargées, donc une mauvaise utilisation de Vulkan ne serait pas signalée. Le journal DirectX 11 ne nomme pas la carte utilisée. Le temps de travail ne compte que le processeur : il ne compare pas le coût des deux backends sur la carte graphique. Avec la synchronisation verticale, les deux backends donnent la période de l'écran, quel que soit leur coût. Règle générale : pour comparer deux backends, il faut mesurer le temps de la carte graphique, pas le temps d'image.
+## S4 - Cout de la stereo, et une optimisation (24P817)
+
+Machine : Lenovo 20M6S3Q000, i7-8550U, 16 Go, UHD 620, ecran 60 Hz (meme machine qu'en S1).
+Build : `jenga build --target VR42 --config Release`, Windows x86_64, llvm-mingw.
+Pourquoi le "temps de dessin seul" : le temps d'image est cale sur l'ecran (mediane 16,652 ms
+sur 3000 images, comme les 16,567 ms de S1) et cache tout. J'ai donc ajoute dans src/main.cpp
+une serie "temps de dessin seul" (de BeginFrame a Present, sans l'attente de l'ecran).
+
+Chaque lancement : 3000 images, les 30 premieres ecartees (2970 gardees), fenetre laissee
+tranquille, sortie console enregistree (NK_LOG_CONSOLE=1).
+Commandes (dossier Build\Bin\Release-Windows\VR42) :
+- 2 yeux, version optimisee : `.\VR42.exe --images 3000`
+- 1 oeil : `.\VR42.exe --images 3000 --un-oeil`
+- 2 yeux, ancienne version : `.\VR42.exe --images 3000 --sans-cache`
+5 passes, dans l'ordre cache / sans-cache / un-oeil a chaque passe (pour que la derive de
+la machine touche les trois de la meme facon). Resultats bruts : mesures-s4.csv.
+
+### Les 15 mesures (dessin seul, mediane et centile 99, en ms)
+
+| passe | 2 yeux optimise | 2 yeux avant | 1 oeil |
+|-------|-----------------|--------------|--------|
+| 1 | 0,049 / 0,190 | 0,087 / 0,232 | 0,033 / 0,089 |
+| 2 | 0,084 / 0,157 | 0,086 / 0,175 | 0,049 / 0,105 |
+| 3 | 0,077 / 0,182 | 0,057 / 0,153 | 0,056 / 0,290 |
+| 4 | 0,039 / 0,154 | 0,093 / 2,304 | 0,187 / 2,232 |
+| 5 | 0,083 / 0,390 | 0,057 / 0,355 | 0,270 / 4,868 |
+| mediane des 5 medianes | 0,077 | 0,086 | 0,056 |
+
+Les passes 4 et 5 du "1 oeil" sont perturbees (centile 99 de 2 a 5 ms : un autre processus
+de Windows a pris du temps). Je les garde dans le tableau, mais je ne m'appuie pas dessus.
+Avant ces 15 mesures, j'avais fait 5 lancements d'essai (2 yeux optimise 0,076 et 0,054 ;
+2 yeux avant 0,050 et 0,070 ; 1 oeil 0,043) : ils vont dans le meme sens de dispersion.
+
+### 1. Cout de la stereo
+Mediane du dessin seul : 0,056 ms avec un oeil, 0,077 ms avec deux (rapport 1,4 ; en ne
+gardant que les passes 1 a 3, non perturbees, 0,049 contre 0,077, rapport 1,6).
+Deux yeux ne coutent donc pas deux fois un oeil : une partie du travail par image ne depend
+pas du nombre d'yeux (ouverture du rendu 2D, appels d'image). C'est mon interpretation, je
+ne l'ai pas isolee par une mesure. En valeur absolue, le deuxieme oeil ajoute de l'ordre de
+0,02 ms, soit environ 0,1 % des 16,7 ms d'une image : sur cette scene (grille, cube, un panneau
+de deux lignes), la stereo ne coute presque rien. Cette conclusion ne vaut que pour cette scene.
+
+### 2. Optimisation : cache de LargeurLettre, PixelsParRadian sorti de la boucle
+Changement : EcrireLigne (nouvelle) contre EcrireLigneAvant (ancienne, activee par
+`--sans-cache`). Le texte affiche est le meme. Avant : chaque lettre appelait deux fois
+LargeurLettre et recalculait PixelsParRadian (une tangente).
+Resultat : mediane des medianes 0,077 ms (optimise) contre 0,086 ms (avant), soit 0,009 ms
+de moins (environ 10 %). Mais les cinq medianes de chaque version vont de 0,039 a 0,084
+(optimise) et de 0,057 a 0,093 (avant) : elles se chevauchent largement, et l'optimise est
+meilleur dans 3 passes sur 5 seulement. Deux lancements identiques diffèrent souvent de plus
+que cela (0,076 et 0,054 pour la meme version).
+Conclusion honnete : je n'ai pas pu montrer de gain. Il est au mieux de l'ordre de 0,01 ms
+et reste dans le bruit de ma machine. La cause probable (hypothese, non mesuree) est que le
+travail de ces deux lignes est tres petit devant le reste du dessin. Pour mesurer un si petit
+gain, il faudrait chronometrer EcrireLigne seule, avec bien plus d'appels.
+Je garde la nouvelle version : elle donne le meme affichage, ne coute pas plus, et supprime
+des calculs repetes ; mais je ne dis pas qu'elle est plus rapide de maniere prouvee.
