@@ -129,6 +129,7 @@ namespace {
 	constexpr float32 kPixelsVises = 24.f;     // le cours : une lettre se lit sans effort à partir de 20 pixels
 	constexpr float32 kMarge = 0.03f;          // entre le texte et le bord du panneau, en mètres
 	constexpr int32 kLignes = 2;
+bool gSansCache = false; // S4 : --sans-cache => ancienne ecriture des lettres
 	const char *const kConsignes[kLignes] = { "Prends un objet", "Pose-le a son poste" };
 
 	// La taille du panneau dans la salle, en mètres, calculée une fois à partir du texte.
@@ -188,7 +189,7 @@ namespace {
 	// Écrit une ligne lettre par lettre, chaque lettre à sa place dans la salle et à la taille de sa distance :
 	// le texte suit la perspective du panneau. PushClip du kit ne découpe pas ce texte dans notre programme
 	// (vu à l'écran) : une lettre qui sortirait de la moitié de fenêtre de cet oeil est sautée.
-	void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position,
+	void EcrireLigneAvant(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position,
 					 const char *ligne, float32 hauteurLigne) {
 		const NkFontHandle police = texte->GetDefaultFont();
 		for (const char *c = ligne; *c != 0; ++c) {
@@ -203,6 +204,31 @@ namespace {
 			position.x += LargeurLettre(texte, *c) * hauteurLigne;
 		}
 	}
+
+// S4 : version optimisee. Memes pixels que EcrireLigneAvant, mais
+//  - la largeur de chaque lettre est mise en cache (au lieu de 2 appels par lettre),
+//  - PixelsParRadian (2 tan) est calcule une fois par ligne, pas une fois par lettre.
+void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position, const char *ligne, float32 hauteurLigne) {
+	static float32 largeurs[256];
+	static bool connue[256] = { false };
+	const NkFontHandle police = texte->GetDefaultFont();
+	const float32 pixelsParRadian = PixelsParRadian(vue, p);
+	for (const char *c = ligne; *c != 0; ++c) {
+		const unsigned char k = (unsigned char)*c;
+		if (!connue[k]) { largeurs[k] = LargeurLettre(texte, *c); connue[k] = true; }
+		const float32 l = largeurs[k];
+		const NkVec3f local = VersOeil(vue, position);
+		if (local.z <= -kProche) {
+			const float32 taille = hauteurLigne / -local.z * pixelsParRadian;
+			const NkVec2f e = Projeter(vue, p, local);
+			const char lettre[2] = { *c, 0 };
+			if (e.x >= p.x && e.x + l * taille <= p.x + p.l)
+				texte->DrawText(e, lettre, police, taille, 0xFFFFFFFF);
+		}
+		position.x += l * hauteurLigne;
+	}
+}
+
 
 	void DessinerPanneau(NkRender2D *r2d, NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p,
 						 const TaillePanneau &t) {
@@ -229,7 +255,7 @@ namespace {
 		// la première ligne de base est donc une hauteur de ligne sous le haut du texte.
 		for (int32 i = 0; i < kLignes; ++i) {
 			const float32 base = kPanneauY + my - kMarge - t.ligne * (1.f + 1.3f * (float32)i);
-			EcrireLigne(texte, vue, p, { kPanneauX - mx + kMarge, base, kPanneauZ }, kConsignes[i], t.ligne);
+			(gSansCache ? EcrireLigneAvant : EcrireLigne)(texte, vue, p, { kPanneauX - mx + kMarge, base, kPanneauZ }, kConsignes[i], t.ligne);
 		}
 	}
 
@@ -328,6 +354,10 @@ int nkmain(const NkEntryState &state) {
 	const uint64 imagesMax = LireImages(state);
 	const float32 ipdDemande = LireIpd(state);
 	const bool sansPrediction = LireDrapeau(state, "--sans-prediction");
+	const bool unOeil = LireDrapeau(state, "--un-oeil");
+	const bool sansCache = LireDrapeau(state, "--sans-cache");
+	gSansCache = sansCache;
+	const uint32 nbYeux = unOeil ? 1u : (uint32)nkxr::NK_XR_EYE_COUNT;
 
 	NkWindowConfig cfg;
 	cfg.title = "VR-42 (simulateur NKXR)";
@@ -402,6 +432,7 @@ int nkmain(const NkEntryState &state) {
 	float32 ecartMax = 0.f; // le plus grand écart vu entre l'IPD demandé et la distance réelle des deux yeux
 	NkVector<float64> tempsImage;  // durée de chaque image, en ms, d'un tour de boucle au suivant
 	NkVector<float64> tempsTravail; // en ms, de WaitFrame à Present, sans l'attente de l'écran dans BeginFrame
+	NkVector<float64> tempsDessin;
 	NkChrono chronoImage;
 	// Prédiction : à chaque image, on garde l'orientation prédite, l'orientation mesurée « maintenant » et
 	// l'instant visé. Quand cet instant est passé, on compare les deux à l'orientation mesurée alors.
@@ -486,7 +517,7 @@ int nkmain(const NkEntryState &state) {
 		if (rEcran->BeginFrame()) {
 			NkChrono chronoDessin;
 			if (auto *r2d = rEcran->GetRender2D()) {
-				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil) {
+				for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
 					if (vuesOk) {
 						DessinerOeil(r2d, vues[oeil], panneaux[oeil]);
 						if (panneauPret)
@@ -496,7 +527,9 @@ int nkmain(const NkEntryState &state) {
 									  { 0.2f, 0.05f, 0.05f, 1.f });
 				}
 			}
-			tempsTravail.PushBack(travailAvant + chronoDessin.Elapsed().ToMilliseconds());
+			const float64 dessinMs = chronoDessin.Elapsed().ToMilliseconds();
+			tempsTravail.PushBack(travailAvant + dessinMs);
+			tempsDessin.PushBack(dessinMs);
 			rEcran->Present(); // Present AVANT EndFrame : Present soumet l'image
 			rEcran->EndFrame();
 		}
@@ -519,6 +552,8 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
+	AfficherTemps("temps de dessin seul", tempsDessin);
+	logger.Infof("[VR42] yeux dessines : %u, ecriture des lettres : %s", (unsigned)nbYeux, gSansCache ? "avant (sans cache)" : "optimisee (cache)");
 	if (!avance.Empty()) {
 		float64 somme = 0.0;
 		for (usize i = 0; i < avance.Size(); ++i) somme += avance[i];
