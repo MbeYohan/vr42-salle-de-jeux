@@ -13,6 +13,7 @@ namespace piece {
 		nkentseu::NkString type, nom;
 		nkentseu::math::NkVec3f centre;
 		nkentseu::math::NkVec3f taille; // largeur (x), hauteur (y), profondeur (z)
+		nkentseu::float32 lacet = 0.f; // angle autour de la verticale, en radians : seulement pour une manette tenue
 	};
 
 	// Une cote du relevé que la scène doit respecter : l'écart entre deux éléments, le long de x ou de z.
@@ -40,5 +41,12 @@ namespace piece {
 
 	// Les obstacles de la salle : les murs, les portes fermées, les meubles, les fauteuils, les barres des cages.
 	nkentseu::NkVector<Obstacle> Obstacles(const nkentseu::NkVector<Element> &elements);
+
+	// Les pavés pleins d'un meuble creux (le comptoir, le tiroir, une étagère et sa console), ajoutés à la suite de
+	// morceaux. Faux si l'élément n'est pas creux. Le dessin et la saisie s'en servent tous les deux.
+	bool Morceaux(const Element &e, nkentseu::NkVector<Element> &morceaux);
+
+	// Les volumes sur lesquels une manette se pose et qui cachent ce qui est derrière, avec le sol.
+	nkentseu::NkVector<Element> Solides(const nkentseu::NkVector<Element> &elements);
 
 } // namespace piece

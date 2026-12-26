@@ -67,6 +67,8 @@ namespace piece {
 			// La boîte d'une arche contient le passage : ses montants et son muret, eux, sont des éléments à part.
 			// Les planches inclinées sont au-dessus du muret.
 			if (e.type == "arche" || e.type == "planche") continue;
+			// Une manette bouge, et sa place n'est qu'un repère.
+			if (e.type == "manette" || e.type == "place") continue;
 			const float32 x0 = e.centre.x - e.taille.x * 0.5f, x1 = e.centre.x + e.taille.x * 0.5f;
 			const float32 z0 = e.centre.z - e.taille.z * 0.5f, z1 = e.centre.z + e.taille.z * 0.5f;
 			if (e.type == "cage") { // vide au milieu, ouverte seulement du côté de z minimal
@@ -80,6 +82,54 @@ namespace piece {
 			} else obstacles.PushBack({ x0, x1, z0, z1 });
 		}
 		return obstacles;
+	}
+
+	namespace {
+		// Un pavé de l'élément e, donné par ses deux coins en fractions de la boîte de e (0 = un bord, 1 = l'autre).
+		Element Pave(const Element &e, const math::NkVec3f &a, const math::NkVec3f &b) {
+			const math::NkVec3f coin = e.centre - e.taille * 0.5f, m = (a + b) * 0.5f, d = b - a;
+			return { e.type, e.nom, { coin.x + m.x * e.taille.x, coin.y + m.y * e.taille.y, coin.z + m.z * e.taille.z },
+					 { d.x * e.taille.x, d.y * e.taille.y, d.z * e.taille.z } };
+		}
+	}
+
+	bool Morceaux(const Element &e, NkVector<Element> &morceaux) {
+		if (e.nom == "comptoir") {
+			// La façade vers le hall (z maximal), deux côtés, une tablette en haut, un plan de travail à 80 cm.
+			const float32 plan = 0.80f / e.taille.y;
+			morceaux.PushBack(Pave(e, { 0.f, 0.f, 0.92f }, { 1.f, 1.f, 1.f }));
+			morceaux.PushBack(Pave(e, { 0.f, 0.f, 0.f }, { 0.025f, 1.f, 0.92f }));
+			morceaux.PushBack(Pave(e, { 0.975f, 0.f, 0.f }, { 1.f, 1.f, 0.92f }));
+			morceaux.PushBack(Pave(e, { 0.025f, 0.97f, 0.5f }, { 0.975f, 1.f, 0.92f }));
+			morceaux.PushBack(Pave(e, { 0.025f, plan - 0.03f, 0.1f }, { 0.975f, plan, 0.92f }));
+		} else if (e.type == "tiroir") { // les 4 bords, le fond est le plan de travail
+			morceaux.PushBack(Pave(e, { 0.f, 0.f, 0.f }, { 0.03f, 1.f, 1.f }));
+			morceaux.PushBack(Pave(e, { 0.97f, 0.f, 0.f }, { 1.f, 1.f, 1.f }));
+			morceaux.PushBack(Pave(e, { 0.03f, 0.f, 0.f }, { 0.97f, 1.f, 0.05f }));
+			morceaux.PushBack(Pave(e, { 0.03f, 0.f, 0.95f }, { 0.97f, 1.f, 1.f }));
+		} else if (e.type == "etagere") {
+			// La planche, puis la console, vers le bout gauche quand on regarde la télé : une PS5 debout
+			// (39 x 10.4 x 26 cm, taille publiée), ou la PS4 à plat au poste 3 (taille à l'oeil).
+			morceaux.PushBack(e);
+			const float32 dessus = e.centre.y + e.taille.y * 0.5f;
+			if (e.taille.x > e.taille.z)
+				morceaux.PushBack({ e.type, e.nom, { e.centre.x - 0.17f, dessus + 0.195f, e.centre.z }, { 0.104f, 0.39f, 0.26f } });
+			else morceaux.PushBack({ e.type, e.nom, { e.centre.x, dessus + 0.025f, e.centre.z }, { 0.26f, 0.05f, 0.28f } });
+		} else return false;
+		return true;
+	}
+
+	NkVector<Element> Solides(const NkVector<Element> &elements) {
+		NkVector<Element> solides;
+		solides.PushBack({ "sol", "sol", { -6.62f, -0.05f, 0.85f }, { 13.3f, 0.1f, 9.4f } });
+		for (usize i = 0; i < elements.Size(); ++i) {
+			const Element &e = elements[i];
+			// La boîte d'une arche ou d'une cage est surtout du vide. Une manette bouge : la saisie la traite à part.
+			if (e.type == "arche" || e.type == "planche" || e.type == "cage" || e.type == "cage_cote") continue;
+			if (e.type == "manette" || e.type == "place") continue;
+			if (!Morceaux(e, solides)) solides.PushBack(e);
+		}
+		return solides;
 	}
 
 } // namespace piece
