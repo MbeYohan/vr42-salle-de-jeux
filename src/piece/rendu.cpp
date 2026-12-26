@@ -19,10 +19,12 @@ namespace {
 	const NkVec3f kBeige = { 0.80f, 0.70f, 0.48f }, kVert = { 0.45f, 0.47f, 0.16f }, kMarbreBlanc = { 0.75f, 0.75f, 0.76f };
 	const NkVec3f kBlanc = { 0.88f, 0.88f, 0.90f }, kNoir = { 0.12f, 0.12f, 0.13f }, kGris = { 0.42f, 0.42f, 0.45f };
 	const NkVec3f kBois = { 0.45f, 0.21f, 0.11f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
+	const NkVec3f kEcranAllume = { 0.30f, 0.55f, 1.00f };
 	const NkVec3f kTapis = { 0.05f, 0.30f, 0.16f }, kSol = { 0.20f, 0.20f, 0.22f };
 	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f }, kCoque = { 0.40f, 0.45f, 0.36f };
-	// Les repères de la saisie : ce qu'on vise ou une place vide, une pose permise, une pose refusée.
-	const NkVec3f kRepere = { 1.00f, 0.80f, 0.10f }, kPermis = { 0.15f, 0.80f, 0.25f }, kRefuse = { 0.90f, 0.15f, 0.10f };
+	// Les repères de la saisie : le pointeur ou une place vide, l'objet visé, une pose permise, une pose refusée.
+	const NkVec3f kRepere = { 0.10f, 0.50f, 1.00f }, kVise = { 1.00f, 0.80f, 0.10f }, 
+				  kPermis = { 0.15f, 0.80f, 0.25f }, kRefuse = { 0.90f, 0.15f, 0.10f };
 
 	// La lumière reçue par chaque face, peinte dans la couleur du cube. Tous les pavés sont alignés sur les axes :
 	// une face tournée vers le haut reçoit donc la même lumière dans toute la salle.
@@ -218,12 +220,21 @@ namespace {
 		const auto morceau = [&](const NkVec3f &place, const NkVec3f &taille, const NkVec3f &teinte) {
 			PaveIncline(p, e.centre + rotation.TransformVector(place), taille, rotation, teinte);
 		};
-		morceau({ 0.f, -0.003f, -0.018f }, { 0.160f, 0.040f, 0.070f }, kBlanc);
-		morceau({ -0.060f, -0.013f, 0.032f }, { 0.036f, 0.040f, 0.042f }, kBlanc);
-		morceau({ 0.060f, -0.013f, 0.032f }, { 0.036f, 0.040f, 0.042f }, kBlanc);
+		const NkVec3f corps = e.vise ? kVise : kBlanc;
+		morceau({ 0.f, -0.003f, -0.018f }, { 0.160f, 0.040f, 0.070f }, corps);
+		morceau({ -0.060f, -0.013f, 0.032f }, { 0.036f, 0.040f, 0.042f }, corps);
+		morceau({ 0.060f, -0.013f, 0.032f }, { 0.036f, 0.040f, 0.042f }, corps);
 		morceau({ 0.f, 0.f, 0.f }, { 0.080f, 0.038f, 0.040f }, kNoir);
 		morceau({ -0.025f, 0.026f, 0.006f }, { 0.018f, 0.014f, 0.018f }, kNoir);
 		morceau({ 0.025f, 0.026f, 0.006f }, { 0.018f, 0.014f, 0.018f }, kNoir);
+	}
+
+	// La télécommande : un corps noir, le bouton rouge au bout qui vise (z minimal) et le rond au milieu.
+	void Telecommande(const Pinceau &p, const piece::Element &e) {
+		const NkMat4f rotation = NkMat4f::RotationY(NkAngle::FromRad(e.lacet));
+		PaveIncline(p, e.centre, e.taille, rotation, e.vise ? kVise : kNoir);
+		PaveIncline(p, e.centre + rotation.TransformVector({ -0.012f, 0.010f, -0.088f }), { 0.009f, 0.004f, 0.009f }, rotation, kRefuse);
+		PaveIncline(p, e.centre + rotation.TransformVector({ 0.f, 0.010f, -0.010f }), { 0.022f, 0.004f, 0.022f }, rotation, kGris);
 	}
 
 	// Une cage : 4 poteaux, un cadre en haut, et des barres à mi-hauteur sauf du côté par où on entre.
@@ -387,15 +398,17 @@ namespace {
 			const bool lelongX = e.taille.x > e.taille.z;
 			if (lelongX) Partie(p, vitre, { 0.05f, 0.05f, 0.f }, { 0.95f, 0.95f, 1.f }, kCiel, 0.2f);
 			else Partie(p, vitre, { 0.f, 0.05f, 0.05f }, { 1.f, 0.95f, 0.95f }, kCiel, 0.2f);
-		} else if (e.type == "tele") {
+		} else if (e.type == "tele" || e.type == "tele_allumee") {
 			Pave(p, e.centre, e.taille, kNoir, 0.3f);
 			// L'écran, un peu plus petit que le cadre et 2 mm devant lui.
 			const bool lelongX = e.taille.x > e.taille.z;
 			Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x - 0.03f, e.taille.y - 0.03f, e.taille.z + 0.004f)
-									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f), kEcran, 0.15f);
+									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f),
+				 e.type == "tele" ? kEcran : kEcranAllume, 0.15f);
 		} else if (e.type == "etagere" || e.type == "tiroir" || e.nom == "comptoir") Creux(p, e);
 		else if (e.type == "manette") Manette(p, e);
-		else if (e.type == "place" || e.type == "vise") Pave(p, e.centre, e.taille, kRepere);
+		else if (e.type == "telecommande") Telecommande(p, e);
+		else if (e.type == "place" || e.type == "pointeur") Pave(p, e.centre, e.taille, kRepere);
 		else if (e.type == "place_remplie" || e.type == "pose_permise") Pave(p, e.centre, e.taille, kPermis);
 		else if (e.type == "pose_refusee") Pave(p, e.centre, e.taille, kRefuse);
 		else if (e.type == "fauteuil") Fauteuils(p, e);

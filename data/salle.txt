@@ -129,13 +129,15 @@ boite boite_casque -8.470 0.060 -0.565 0.200 0.120 0.250
 # Les 2 simulateurs de montagnes russes. Tailles et places estimees sur photo, a 20 cm pres
 manege_avant manege1 -10.530 0.575 4.950 0.900 1.150 0.900
 manege_arriere manege2 -12.030 0.575 0.970 0.900 1.150 0.900
-# Le tiroir ouvert du comptoir, a 0.80 mesure. Sa place le long du comptoir et sa taille sont estimees
-tiroir tiroir -1.250 0.825 0.672 0.500 0.050 0.275
-# Les 4 manettes PS5 du tiroir. Taille publiee, voir docs/PIECE.md. Un objet de type manette se prend et se pose
-manette manette1 -1.150 0.833 0.610 0.160 0.066 0.106
-manette manette2 -1.350 0.833 0.610 0.160 0.066 0.106
-manette manette3 -1.150 0.833 0.735 0.160 0.066 0.106
-manette manette4 -1.350 0.833 0.735 0.160 0.066 0.106
+# Le tiroir ouvert du comptoir, du cote de l'arche, a 0.80 mesure. Sa place au centimetre et sa taille sont estimees
+tiroir tiroir -2.000 0.825 0.672 0.500 0.050 0.275
+# Les 4 manettes PS5 du tiroir. Taille publiee, voir docs/PIECE.md. Les manettes et la telecommande se prennent et se posent
+manette manette1 -1.900 0.833 0.610 0.160 0.066 0.106
+manette manette2 -2.100 0.833 0.610 0.160 0.066 0.106
+manette manette3 -1.900 0.833 0.735 0.160 0.066 0.106
+manette manette4 -2.100 0.833 0.735 0.160 0.066 0.106
+# La telecommande des teles, sur le comptoir. Taille estimee sur photo, place supposee
+telecommande telecommande -1.100 0.810 0.660 0.044 0.020 0.200
 # La place de chaque manette sur les etageres des teles 1 et 2, a droite de la console, relevee sur photo
 place place_tele1_fond -3.420 0.432 -3.770 0.160 0.004 0.106
 place place_tele1_devant -3.420 0.432 -3.630 0.160 0.004 0.106

@@ -13,7 +13,8 @@ namespace piece {
 		nkentseu::NkString type, nom;
 		nkentseu::math::NkVec3f centre;
 		nkentseu::math::NkVec3f taille; // largeur (x), hauteur (y), profondeur (z)
-		nkentseu::float32 lacet = 0.f; // angle autour de la verticale, en radians : seulement pour une manette tenue
+		nkentseu::float32 lacet = 0.f; // angle autour de la verticale, en radians : seulement pour un objet tenu
+		bool vise = false;			   // vrai si la main montre cet objet : il est dessiné en jaune
 	};
 
 	// Une cote du relevé que la scène doit respecter : l'écart entre deux éléments, le long de x ou de z.
@@ -46,7 +47,10 @@ namespace piece {
 	// morceaux. Faux si l'élément n'est pas creux. Le dessin et la saisie s'en servent tous les deux.
 	bool Morceaux(const Element &e, nkentseu::NkVector<Element> &morceaux);
 
-	// Les volumes sur lesquels une manette se pose et qui cachent ce qui est derrière, avec le sol.
+	// Vrai pour ce qui se prend à la main : les manettes et la télécommande.
+	bool EstObjet(const Element &e);
+
+	// Les volumes sur lesquels un objet se pose et qui cachent ce qui est derrière, avec le sol.
 	nkentseu::NkVector<Element> Solides(const nkentseu::NkVector<Element> &elements);
 
 } // namespace piece

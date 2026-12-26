@@ -436,6 +436,8 @@ int nkmain(const NkEntryState &state) {
 		{ "viser", nkxr::NkXrActionType::NK_XR_ACTION_POSE, nkxr::NkXrActionUsage::NK_XR_USAGE_AIM_POSE });
 	const nkxr::NkXrActionHandle attraper = actions.CreateAction(
 		{ "attraper", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_GRAB });
+	const nkxr::NkXrActionHandle appuyer = actions.CreateAction( // clic gauche : le bouton de la télécommande
+		{ "appuyer", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_SELECT });
 	if (!session->AttachActionSet(actions)) logger.Errorf("[VR42] les actions de la main ont ete refusees\n");
 	NkVector<piece::Element> reperes; // ce que la main montre, dessiné par-dessus la salle
 
@@ -579,34 +581,37 @@ int nkmain(const NkEntryState &state) {
 				reperes.Clear();
 				if (session->SyncActions() &&
 					session->LocateActionPose(viser, scene, sansPrediction ? maintenant : fs.predictedDisplayTime, main)) {
-					interaction::Viser(solides, salle, corps, main.position + decalage,
-									   main.orientation * NkVec3f(0.f, 0.f, -1.f), saisie);
+					const NkVec3f place = main.position + decalage, direction = main.orientation * NkVec3f(0.f, 0.f, -1.f);
+					interaction::Viser(solides, salle, corps, place, direction, saisie);
 					nkxr::NkXrActionStateBool bouton;
-					const int32 avant = saisie.tenue; // changed et current : l'instant où on appuie, pas tant qu'on tient
+					const int32 avant = saisie.tenu; // changed et current : l'instant où on appuie, pas tant qu'on tient
 					if (session->GetActionStateBool(attraper, bouton) && bouton.changed && bouton.current) {
 						if (!interaction::Cliquer(salle, saisie))
-							logger.Infof("[VR42] manette : %s\n", avant < 0 ? "rien a prendre ici" : "pose refusee ici");
-						else if (avant < 0) logger.Infof("[VR42] manette : %s prise\n", salle[saisie.tenue].nom.CStr());
+							logger.Infof("[VR42] saisie : %s\n", avant < 0 ? "rien a prendre ici" : "pose refusee ici");
+						else if (avant < 0) logger.Infof("[VR42] saisie : %s prise\n", salle[saisie.tenu].nom.CStr());
+						else if (salle[avant].type != "manette") logger.Infof("[VR42] saisie : %s posee\n", salle[avant].nom.CStr());
 						else {
 							const piece::Element &m = salle[avant];
 							const float32 ecart = interaction::EcartPlace(salle, m);
-							logger.Infof("[VR42] manette : %s posee en (%.3f, %.3f, %.3f), a %.3e m d'une place, %s\n", m.nom.CStr(),
+							logger.Infof("[VR42] saisie : %s posee en (%.3f, %.3f, %.3f), a %.3e m d'une place, %s\n", m.nom.CStr(),
 										 m.centre.x, m.centre.y, m.centre.z, ecart,
 										 ecart <= interaction::kTolerancePose ? "bien posee" : "MAL POSEE");
 						}
 						remplies = interaction::CompterPlaces(salle, saisie);
 					}
-					// Main vide : un point jaune, ou un cadre jaune sous la manette visée. Main pleine : la place où
-					// elle se poserait, verte si elle est permise, rouge sinon.
-					if (saisie.tenue >= 0) {
-						const NkVec3f t = salle[saisie.tenue].taille;
+					if (session->GetActionStateBool(appuyer, bouton) && bouton.changed && bouton.current) {
+						const piece::Element *ecran = interaction::Telecommander(solides, salle, corps, place, direction, saisie);
+						if (ecran != nullptr)
+							logger.Infof("[VR42] telecommande : %s %s\n", ecran->nom.CStr(), ecran->type == "tele" ? "eteinte" : "allumee");
+					}
+					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
+					// l'objet se poserait, vert s'il est permis, rouge sinon.
+					if (saisie.tenu >= 0) {
+						const NkVec3f t = salle[saisie.tenu].taille;
 						reperes.PushBack({ saisie.permis ? "pose_permise" : "pose_refusee", "repere",
 										   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
-					} else if (saisie.visee >= 0) {
-						const piece::Element &m = salle[saisie.visee];
-						reperes.PushBack({ "vise", "repere", m.centre - NkVec3f(0.f, m.taille.y * 0.5f - 0.006f, 0.f),
-										   { m.taille.x + 0.03f, 0.008f, m.taille.z + 0.03f } });
-					} else reperes.PushBack({ "vise", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
+					} else if (saisie.vise < 0 && saisie.touche)
+						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
 				}
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
@@ -678,7 +683,10 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] deplacement : %.2f m demandes, %.2f m parcourus, arrivee en (%.2f, %.2f, %.2f), place %s\n",
 				 distanceDemandee, distanceParcourue, corps.x, corps.y, corps.z,
 				 interaction::PositionLibre(obstacles, corps) ? "libre" : "INTERDITE");
-	logger.Infof("[VR42] manettes : %d en place\n", remplies);
+	int32 allumees = 0;
+	for (usize i = 0; i < salle.Size(); ++i)
+		if (salle[i].type == "tele_allumee") ++allumees;
+	logger.Infof("[VR42] ouverture : %d manettes en place, %d teles allumees\n", remplies, allumees);
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
 	AfficherTemps("temps de dessin seul", tempsDessin);

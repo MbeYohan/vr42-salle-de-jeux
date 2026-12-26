@@ -56,6 +56,8 @@ namespace piece {
 		return true;
 	}
 
+	bool EstObjet(const Element &e) { return e.type == "manette" || e.type == "telecommande"; }
+
 	NkVector<Obstacle> Obstacles(const NkVector<Element> &elements) {
 		// Un joueur debout enjambe ce qui est plus bas que 20 cm et passe sous ce qui commence plus haut que 1.80 m.
 		constexpr float32 kEnjambe = 0.20f, kPasseDessous = 1.80f;
@@ -67,8 +69,8 @@ namespace piece {
 			// La boîte d'une arche contient le passage : ses montants et son muret, eux, sont des éléments à part.
 			// Les planches inclinées sont au-dessus du muret.
 			if (e.type == "arche" || e.type == "planche") continue;
-			// Une manette bouge, et sa place n'est qu'un repère.
-			if (e.type == "manette" || e.type == "place") continue;
+			// Un objet bouge, et sa place n'est qu'un repère.
+			if (EstObjet(e) || e.type == "place") continue;
 			const float32 x0 = e.centre.x - e.taille.x * 0.5f, x1 = e.centre.x + e.taille.x * 0.5f;
 			const float32 z0 = e.centre.z - e.taille.z * 0.5f, z1 = e.centre.z + e.taille.z * 0.5f;
 			if (e.type == "cage") { // vide au milieu, ouverte seulement du côté de z minimal
@@ -124,9 +126,9 @@ namespace piece {
 		solides.PushBack({ "sol", "sol", { -6.62f, -0.05f, 0.85f }, { 13.3f, 0.1f, 9.4f } });
 		for (usize i = 0; i < elements.Size(); ++i) {
 			const Element &e = elements[i];
-			// La boîte d'une arche ou d'une cage est surtout du vide. Une manette bouge : la saisie la traite à part.
+			// La boîte d'une arche ou d'une cage est surtout du vide. Un objet bouge : la saisie le traite à part.
 			if (e.type == "arche" || e.type == "planche" || e.type == "cage" || e.type == "cage_cote") continue;
-			if (e.type == "manette" || e.type == "place") continue;
+			if (EstObjet(e) || e.type == "place") continue;
 			if (!Morceaux(e, solides)) solides.PushBack(e);
 		}
 		return solides;

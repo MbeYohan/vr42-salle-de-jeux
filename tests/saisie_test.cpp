@@ -41,14 +41,14 @@ int main() {
 	interaction::Saisie s;
 	Verifie(interaction::CompterPlaces(salle, s) == 0, "au depart, aucune manette en place");
 
-	Verifie(!Clic(s, -1.25f, 1.30f, Centre("manette3")), "devant le comptoir, la facade empeche de prendre une manette");
+	Verifie(!Clic(s, -2.00f, 1.30f, Centre("manette3")), "devant le comptoir, la facade empeche de prendre une manette");
 	Verifie(!Clic(s, -4.27f, 2.90f, Centre("manette1")), "depuis l'entree, c'est trop loin");
 
 	// Le travail complet : chaque manette du tiroir à une place.
 	const char *const manettes[4] = { "manette1", "manette2", "manette3", "manette4" };
 	const char *const places[4] = { "place_tele1_fond", "place_tele1_devant", "place_tele2_fond", "place_tele2_devant" };
 	for (int32 i = 0; i < 4; ++i) {
-		const bool prise = Clic(s, -1.25f, 0.25f, Centre(manettes[i])) && salle[s.tenue].nom == manettes[i];
+		const bool prise = Clic(s, -1.95f, 0.25f, Centre(manettes[i])) && salle[s.tenu].nom == manettes[i];
 		const NkVec3f place = Centre(places[i]);
 		const bool posee = prise && Clic(s, place.x, -3.25f, { place.x, 0.43f, place.z });
 		std::printf("%s : ecart %.3e m\n", manettes[i], interaction::EcartPlace(salle, *piece::Trouver(salle, manettes[i])));
@@ -58,7 +58,7 @@ int main() {
 	// Ce qui doit être refusé ou jugé faux.
 	const NkVec3f place = Centre("place_tele1_devant");
 	Verifie(Clic(s, place.x, -3.25f, Centre("manette2")) && interaction::CompterPlaces(salle, s) == 3, "reprise : il en reste 3 en place");
-	Verifie(!Clic(s, -5.18f, -3.25f, { -5.18f, 0.43f, -3.70f }) && s.tenue >= 0, "a cheval sur une manette deja posee : refusee");
+	Verifie(!Clic(s, -5.18f, -3.25f, { -5.18f, 0.43f, -3.70f }) && s.tenu >= 0, "a cheval sur une manette deja posee : refusee");
 	Verifie(Clic(s, -3.71f, -3.25f, { -3.71f, 0.60f, -3.57f }) && interaction::CompterPlaces(salle, s) == 3, "devant la console : posee, pas comptee");
 	Verifie(Clic(s, -3.71f, -3.25f, Centre("manette2")), "reprise devant la console");
 	Verifie(Clic(s, place.x, -3.25f, { place.x + 0.06f, 0.43f, place.z }) && interaction::CompterPlaces(salle, s) == 3, "a 6 cm de sa place : pas comptee");
@@ -73,8 +73,33 @@ int main() {
 	const piece::Element garde = test;
 	test = { "manette", "essai", { -2.50f, 1.40f, -0.50f }, { 0.16f, 0.066f, 0.106f } };
 	interaction::Viser(solides, salle, { -2.50f, 1.7f, 0.21f }, { -2.50f, 1.45f, -0.19f }, { 0.f, 0.f, -1.f }, m);
-	Verifie(m.visee < 0, "main passee a travers un mur : rien a prendre");
+	Verifie(m.vise < 0, "main passee a travers un mur : rien a prendre");
 	test = garde;
+
+	// La télécommande. La tête et la main sont dans la salle PlayStation, la main montre une télé ou un mur.
+	interaction::Saisie r;
+	Verifie(Clic(r, -1.20f, 0.25f, Centre("telecommande")) && salle[r.tenu].type == "telecommande", "telecommande prise sur le comptoir");
+	const NkVec3f tete = { -4.27f, 1.7f, -2.0f }, mainT = { -4.27f, 1.45f, -2.4f };
+	const auto montrer = [&](const NkVec3f &cible, const interaction::Saisie &qui) {
+		const NkVec3f d = cible - mainT;
+		return interaction::Telecommander(solides, salle, tete, mainT, d * (1.f / d.Len()), qui);
+	};
+	const piece::Element *vue = montrer(Centre("tele2"), r);
+	Verifie(vue != nullptr && vue->nom == "tele2" && vue->type == "tele_allumee", "la tele 2 s'allume");
+	Verifie(piece::Trouver(salle, "tele1")->type == "tele", "la tele 1 reste eteinte");
+	Verifie(montrer({ -4.45f, 1.27f, -3.85f }, r) == nullptr, "entre les deux teles : rien");
+	const piece::Element *autre = montrer(Centre("tele8"), r);
+	std::printf("en visant la tele 8 du couloir : %s\n", autre != nullptr ? autre->nom.CStr() : "rien");
+	// Depuis la petite salle, tout droit vers le dos de la télé 8, accrochée de l'autre côté du mur.
+	int32 traverses = 0;
+	for (int32 i = 0; i < 200; ++i) {
+		const NkVec3f la = { -7.79f + 0.001f * (float32)i, 1.45f, -2.4f };
+		const piece::Element *t8 = interaction::Telecommander(solides, salle, { la.x, 1.7f, -2.6f }, la, { 0.f, -0.1f, 0.995f }, r);
+		if (t8 != nullptr && t8->nom == "tele8") ++traverses;
+	}
+	std::printf("tele 8 allumee a travers le mur : %d fois sur 200\n", (int)traverses);
+	Verifie(traverses == 0, "une tele derriere un mur : rien");
+	Verifie(montrer(Centre("tele1"), interaction::Saisie()) == nullptr, "sans la telecommande en main : rien");
 	std::printf("%d echec(s)\n", echecs);
 	return echecs == 0 ? 0 : 1;
 }
