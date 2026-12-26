@@ -34,10 +34,10 @@ Les manettes PS4 restent dans le tiroir jusqu'à ce qu'un client les demande. L'
 | 6 | Tiroir des manettes : hauteur depuis le sol | 80 | [tiroir](images/tiroir-manettes.jpg) |
 | 7 | Salle PlayStation, mur des télés 1 et 2 | 455 | [postes 1 et 2](images/postes-1-et-2.jpg) |
 | 8 | Salle PlayStation, mur de la télé 3 | 385 | [poste 3](images/poste-3-et-arche.jpg) |
-| 9 | Grande télé : largeur x hauteur | 95 x 53 | [poste 2](images/etagere-poste-2.jpg) |
+| 9 | Grande télé : largeur x hauteur | 95 x 53 | [poste 1](images/etagere-poste-1.jpg) |
 | 10 | Écart entre les télés 1 et 2 | 91 | [postes 1 et 2](images/postes-1-et-2.jpg) |
-| 11 | Étagère de console : largeur | 60 | [poste 2](images/etagere-poste-2.jpg) |
-| 12 | Étagère : hauteur depuis le sol, puis distance à l'écran | 43, puis 57 | [poste 2](images/etagere-poste-2.jpg) |
+| 11 | Étagère de console : largeur | 60 | [poste 1](images/etagere-poste-1.jpg) |
+| 12 | Étagère : hauteur depuis le sol, puis distance à l'écran | 43, puis 57 | [poste 1](images/etagere-poste-1.jpg) |
 | 13 | Fauteuil : largeur, assise, hauteur totale | 74, 48, 67 | [poste 3](images/poste-3-et-arche.jpg) |
 | 14 | Deux fauteuils collés | 150 | [poste 3](images/poste-3-et-arche.jpg) |
 | 15 | Premier fauteuil du poste 1 au mur de gauche | 80 | [postes 1 et 2](images/postes-1-et-2.jpg) |
@@ -51,22 +51,40 @@ Les murs sont ramenés à une seule hauteur, 250. C'est un choix : je ne reprodu
 
 ## Les positions
 
-L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. x suit le mur du comptoir vers l'arche. z va vers la porte d'entrée, donc la salle PlayStation est en z négatif.
+L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. z va vers la porte d'entrée, donc la salle PlayStation est en z négatif. x va vers la droite quand on entre, donc toute la salle est en x négatif. Le fichier [data/salle.txt](../data/salle.txt) reprend ces positions en mètres.
 
 | Élément | x | z | D'où vient la position |
 |---|---|---|---|
-| Comptoir | 54 à 234 | 50 à 134 | x mesuré, z estimé sur photo |
-| Salle PlayStation | 217 à 672 | -385 à 0 | déduite : 277 - 60 = 217, puis 217 + 455 = 672 |
-| Fauteuils du poste 1 | 297 à 447 | -295 à -245 | x mesuré, z estimé |
-| Fauteuils du poste 2 | 452 à 602 | -295 à -245 | x mesuré, z estimé |
-| Fauteuils du poste 3 | 297 à 347 | -175 à -25 | estimée, passage de 70 mesuré |
-| Télé 1 | 302 à 397 | -385 | estimée, écart de 91 mesuré |
-| Télé 2 | 488 à 583 | -385 | estimée, écart de 91 mesuré |
-| Télé 3 | 217 | -115 à -20 | estimée |
+| Comptoir | -234 à -54 | 50 à 134 | x mesuré, z estimé sur photo |
+| Salle PlayStation | -672 à -217 | -385 à 0 | déduite : 277 - 60 = 217, puis 217 + 455 = 672 |
+| Fauteuils du poste 1 | -447 à -297 | -295 à -245 | x mesuré, z estimé |
+| Fauteuils du poste 2 | -602 à -452 | -295 à -245 | x mesuré, z estimé |
+| Fauteuils du poste 3 | -347 à -297 | -175 à -25 | estimée, passage de 70 mesuré |
+| Télé 1 | -401 à -306 | -385 | estimée, écart de 91 mesuré |
+| Télé 2 | -587 à -492 | -385 | estimée, écart de 91 mesuré |
+| Télé 3 | -217 | -115 à -20 | estimée |
 
 Une position estimée vient d'un calcul sur les photos, avec une télé de 95 et le comptoir de 180 comme règles. Elle est juste à 10 cm près environ. La scène doit l'être à 2 cm : ces positions restent à reprendre au ruban, et le fichier de la salle change sans que le programme change.
 
 La manette PS5 n'a pas été mesurée. Ses dimensions sont celles d'une fiche publiée : environ 16.0 x 6.6 x 10.6 (largeur, hauteur, profondeur), sans la plus grande saillie. Source : [PSU, DualSense specifications](https://psu.com/news/dualsense-wireless-controller-specifications-guide).
+
+## La scène reproduit les cotes
+
+![La salle dans le simulateur, vue de la porte d'entrée](images/salle-simulateur.png)
+
+Le programme lit la salle dans data/salle.txt. Un mètre virtuel, en jaune, est tendu entre deux éléments et affiche sa longueur. Au démarrage, il compare 5 cotes au ruban. Journal du 26 décembre 2026, Acer Nitro AN515-57 :
+
+```
+[VR42] metre : comptoir - mur_fenetre : ruban 0.540 m, scene 0.540 m, ecart 5.960e-08 m, juste a 2 cm
+[VR42] metre : montant_droit - montant_gauche : ruban 3.030 m, scene 3.030 m, ecart 2.384e-07 m, juste a 2 cm
+[VR42] metre : tele1 - tele2 : ruban 0.910 m, scene 0.910 m, ecart 1.788e-07 m, juste a 2 cm
+[VR42] metre : poste1 - mur_tele3 : ruban 0.800 m, scene 0.800 m, ecart 5.960e-08 m, juste a 2 cm
+[VR42] metre : poste1 - poste3 : ruban 0.700 m, scene 0.700 m, ecart 5.960e-08 m, juste a 2 cm
+```
+
+Les écarts de l'ordre de 1e-07 m viennent de l'arrondi en float32. J'ai vérifié que le mètre sait dire non : avec le comptoir décalé de 5 cm dans le fichier, il écrit `ruban 0.540 m, scene 0.590 m, ecart 5.000e-02 m, FAUX`.
+
+Ce que ce contrôle ne dit pas : il compare la scène au relevé, pas à la vraie salle. Une cote mal lue au ruban passe sans alerte.
 
 ## Là où le relevé mentait
 
@@ -77,6 +95,8 @@ La manette PS5 n'a pas été mesurée. Ses dimensions sont celles d'une fiche pu
 **La rangée du fond.** 80 + 150 + 5 + 150 + 54 = 439, pour un mur de 455. Il manque 16. Je pars du mur de gauche, donc le passage à droite du poste 2 vaut 70 dans la scène et pas 54.
 
 **Le mur du comptoir.** Mon croquis se lisait 177 ou 277, et le calcul sur photo penchait vers 177. La distance de 54 au mur tranche : 54 + 180 = 234, le comptoir ne tient pas devant un mur de 177.
+
+**La salle en miroir.** Dans ma première version du repère, x allait vers l'arche. Avec y vers le haut et z vers la porte, ce repère est gauche, alors que NKXR attend un repère droit. La salle aurait été construite en miroir, le comptoir du mauvais côté, avec toutes ses cotes justes : le mètre virtuel n'aurait rien vu. Une distance ne distingue pas une pièce de son reflet, il faut aussi vérifier un côté. Ici, en entrant, la fenêtre et la télé 3 sont à droite.
 
 **La longueur du hall.** Le mur de la porte donne 330 + 195 + 203 + 110 + 60 = 898. Le mur d'en face donne 277 + 46 + 303 + 46 + 160 + 138 + 59 = 1029. L'écart est de 131, trop grand pour une erreur de ruban : un morceau a été oublié ou compté deux fois. Je retiens 1029, parce que le couloir derrière ce mur confirme sa partie droite : 160 + 138 + 59 = 357 d'un côté, 270 + 70 + 15 = 355 de l'autre. L'écart ne touche ni le comptoir ni les postes.
 
