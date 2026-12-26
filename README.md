@@ -21,7 +21,7 @@ jenga build --config Release
 .\Build\Bin\Release-Windows\VR42\VR42.exe --ipd 0.063
 ```
 
-Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette ou la télécommande visée, puis la poser. Clic gauche, télécommande en main : allumer ou éteindre l'appareil visé. La noire, sur le comptoir, commande les télés. La blanche, au mur derrière le comptoir, commande les climatiseurs. La souris reste dans la fenêtre : Échap la libère, un clic la reprend. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
+Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette ou la télécommande visée, puis la poser. Clic gauche, télécommande en main : allumer ou éteindre l'appareil entouré ou peint en jaune, celui qu'on regarde. La noire, sur le comptoir, commande les télés. La blanche, au mur derrière le comptoir, commande les climatiseurs et se raccroche à son support, bleu quand il est vide. La souris reste dans la fenêtre : Échap la libère, un clic la reprend. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
 
 ## Vérifier le déplacement et la saisie
 
