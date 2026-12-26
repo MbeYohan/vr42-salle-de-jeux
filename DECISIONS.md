@@ -90,4 +90,6 @@ Raison : l'option B marche debout, et une personne qui n'a jamais utilisé l'app
 
 Ce qui peut mentir : un rayon traverse tout si on ne l'arrête pas. Depuis le côté client, on aurait pris une manette à travers la façade du comptoir. La main peut aussi passer de l'autre côté d'un mur, puisque le corps s'arrête à 20 cm. Le programme cherche donc un obstacle entre la tête et la main, puis entre la main et la manette. `TestSaisie` vérifie les deux cas. Une manette est bien posée à moins de 5 cm de sa place : cette tolérance est mon choix, pas une mesure.
 
-![À gauche, une manette prise dans le tiroir, sa pose refusée en rouge. À droite, les 2 places vides sous la télé 1](docs/images/saisie-manettes.png)
+La télécommande se prend de la même façon. Un clic gauche allume ou éteint la télé que son rayon touche, à 8 m au plus. Un mur arrête ce rayon.
+
+![À gauche, le tiroir : la manette visée est en jaune, la télécommande est sur le comptoir. À droite, la télé 1 allumée et les 2 places vides en bleu](docs/images/saisie-manettes.png)
