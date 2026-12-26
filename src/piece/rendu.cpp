@@ -20,6 +20,7 @@ namespace {
 	const NkVec3f kBlanc = { 0.88f, 0.88f, 0.90f }, kNoir = { 0.12f, 0.12f, 0.13f }, kGris = { 0.42f, 0.42f, 0.45f };
 	const NkVec3f kBois = { 0.45f, 0.21f, 0.11f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
 	const NkVec3f kTapis = { 0.05f, 0.30f, 0.16f }, kSol = { 0.20f, 0.20f, 0.22f };
+	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f };
 
 	// La lumière reçue par chaque face, peinte dans la couleur du cube. Tous les pavés sont alignés sur les axes :
 	// une face tournée vers le haut reçoit donc la même lumière dans toute la salle.
@@ -237,6 +238,31 @@ namespace {
 		Partie(p, e, { 0.05f, assise, 0.f }, { 0.95f, 1.f, 0.15f }, kNoir);
 	}
 
+	// Un climatiseur : un corps blanc et, dessous, la grille noire par où l'air sort.
+	void Climatiseur(const Pinceau &p, const piece::Element &e) {
+		Partie(p, e, { 0.f, 0.12f, 0.f }, { 1.f, 1.f, 1.f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.1f, 0.f, 0.04f }, { 0.9f, 0.12f, 0.96f }, kNoir);
+	}
+
+	// Un casque VR posé au sol, la visière vers le mur (z minimal) : la visière, la mousse, deux branches et l'arrière.
+	void Casque(const Pinceau &p, const piece::Element &e) {
+		Partie(p, e, { 0.f, 0.f, 0.f }, { 1.f, 0.85f, 0.38f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.08f, 0.08f, 0.38f }, { 0.92f, 0.77f, 0.5f }, kNoir);
+		Partie(p, e, { 0.f, 0.3f, 0.38f }, { 0.07f, 0.55f, 0.92f }, kBlanc);
+		Partie(p, e, { 0.93f, 0.3f, 0.38f }, { 1.f, 0.55f, 0.92f }, kBlanc);
+		Partie(p, e, { 0.f, 0.2f, 0.92f }, { 1.f, 0.65f, 1.f }, kBlanc);
+	}
+
+	// La boîte ouverte du 5e casque : un fond, 4 côtés en carton, et le couvercle blanc couché du côté de x minimal.
+	void Boite(const Pinceau &p, const piece::Element &e) {
+		Partie(p, e, { 0.f, 0.f, 0.f }, { 1.f, 0.1f, 1.f }, kCarton);
+		Partie(p, e, { 0.f, 0.1f, 0.f }, { 0.04f, 1.f, 1.f }, kCarton);
+		Partie(p, e, { 0.96f, 0.1f, 0.f }, { 1.f, 1.f, 1.f }, kCarton);
+		Partie(p, e, { 0.04f, 0.1f, 0.f }, { 0.96f, 1.f, 0.04f }, kCarton);
+		Partie(p, e, { 0.04f, 0.1f, 0.96f }, { 0.96f, 1.f, 1.f }, kCarton);
+		Partie(p, e, { -0.95f, 0.f, 0.f }, { -0.02f, 0.1f, 1.f }, kBlanc);
+	}
+
 	NkVec3f CouleurMur(const NkString &nom) {
 		if (nom.StartsWith("mur_comptoir") || nom.StartsWith("mur_hall")) return kVert;
 		if (nom.StartsWith("mur_petite") || nom.StartsWith("mur_fond")) return kMarbreBlanc;
@@ -249,6 +275,9 @@ namespace {
 		else if (e.type == "arche") Arche(p, e);
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
+		else if (e.type == "climatiseur") Climatiseur(p, e);
+		else if (e.type == "casque") Casque(p, e);
+		else if (e.type == "boite") Boite(p, e);
 		else if (e.type == "tablette") Pave(p, e.centre, e.taille, kNoir, 0.6f);
 		else if (e.type == "planche") PaveIncline(p, e.centre, e.taille, NkMat4f::RotationZ(NkAngle::FromDeg(-45.f)), kBlanc);
 		else if (e.type == "porte") Pave(p, e.centre, Epaissir(e, 0.05f).taille, kBois, 0.4f);
