@@ -118,7 +118,8 @@ namespace {
 	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
 	const piece::Cote kCotes[] = {
 		{ "comptoir", "mur_fenetre", 'x', 0.54f },
-		{ "montant_droit", "montant_gauche", 'x', 3.03f },
+		{ "mur_comptoir", "muret_arche", 'x', 3.03f },
+		{ "mur_fenetre", "montant_simu_1", 'x', 8.98f },
 		{ "tele1", "tele2", 'x', 0.91f },
 		{ "poste1", "mur_tele3", 'x', 0.80f },
 		{ "poste1", "poste3", 'z', 0.70f },

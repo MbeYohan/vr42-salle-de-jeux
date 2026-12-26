@@ -75,6 +75,21 @@ namespace {
 		p.r3d->Submit(dc);
 	}
 
+	// Un pavé incliné : la rotation passe entre la mise à la taille et la mise en place. Son aabb (la boîte alignée sur
+	// les axes que le moteur teste pour savoir si l'objet est visible) doit le contenir quel que soit l'angle.
+	void PaveIncline(const Pinceau &p, const NkVec3f &centre, const NkVec3f &taille, const NkMat4f &rotation, const NkVec3f &teinte) {
+		NkDrawCall3D dc;
+		dc.mesh = p.cube;
+		dc.material = p.materiau;
+		dc.transform = NkMat4f::Translate(centre) * rotation * NkMat4f::Scale(taille);
+		const float32 rayon = 0.5f * math::NkSqrt(taille.x * taille.x + taille.y * taille.y + taille.z * taille.z);
+		dc.aabb = { centre - NkVec3f(rayon, rayon, rayon), centre + NkVec3f(rayon, rayon, rayon) };
+		dc.tint = teinte;
+		dc.metallic = 0.f;
+		dc.roughness = 0.8f;
+		p.r3d->Submit(dc);
+	}
+
 	// Une partie d'un élément : a et b sont ses deux coins, en fractions de la boîte de l'élément
 	// (0, 0, 0) = coin au sol à x et z minimaux, (1, 1, 1) = coin opposé.
 	void Partie(const Pinceau &p, const piece::Element &e, const NkVec3f &a, const NkVec3f &b, const NkVec3f &teinte,
@@ -152,15 +167,74 @@ namespace {
 		}
 	}
 
-	// Un montant de l'arche : un socle noir, deux poteaux blancs et des étagères entre eux.
+	// Comme Partie, pour un élément posé le long de x ou de z : u suit sa longueur, v sa hauteur, w son épaisseur.
+	void PartieLongue(const Pinceau &p, const piece::Element &e, float32 u0, float32 u1, float32 v0, float32 v1, float32 w0,
+					  float32 w1, const NkVec3f &teinte) {
+		if (e.taille.x > e.taille.z) Partie(p, e, { u0, v0, w0 }, { u1, v1, w1 }, teinte);
+		else Partie(p, e, { w0, v0, u0 }, { w1, v1, u1 }, teinte);
+	}
+
+	// Un montant d'arche : un socle noir, deux poteaux blancs et des étagères entre eux.
 	void Montant(const Pinceau &p, const piece::Element &e) {
-		Partie(p, e, { 0.f, 0.f, 0.f }, { 1.f, 0.12f, 1.f }, kNoir, 0.3f);
-		Partie(p, e, { 0.f, 0.12f, 0.f }, { 0.25f, 1.f, 1.f }, kBlanc);
-		Partie(p, e, { 0.75f, 0.12f, 0.f }, { 1.f, 1.f, 1.f }, kBlanc);
+		PartieLongue(p, e, 0.f, 1.f, 0.f, 0.12f, 0.f, 1.f, kNoir);
+		PartieLongue(p, e, 0.f, 0.25f, 0.12f, 1.f, 0.f, 1.f, kBlanc);
+		PartieLongue(p, e, 0.75f, 1.f, 0.12f, 1.f, 0.f, 1.f, kBlanc);
 		for (int32 i = 1; i <= 5; ++i) {
-			const float32 y = 0.12f + 0.14f * (float32)i;
-			Partie(p, e, { 0.25f, y, 0.f }, { 0.75f, y + 0.03f, 1.f }, kBlanc);
+			const float32 v = 0.12f + 0.14f * (float32)i;
+			PartieLongue(p, e, 0.25f, 0.75f, v, v + 0.03f, 0.f, 1.f, kBlanc);
 		}
+	}
+
+	// Le haut d'une arche. La boîte va du départ de la courbe au plafond, le vide sous la courbe est une demi-ellipse.
+	// Elle est découpée en 32 morceaux d'angle égal : pour chacun, le mur au-dessus de la courbe, en marche d'escalier,
+	// et une barre blanche inclinée le long de la courbe, qui cache la marche.
+	void Arche(const Pinceau &p, const piece::Element &e) {
+		const NkVec3f teinte = e.nom.StartsWith("mur_hall") ? kVert : kBlanc;
+		const bool lelongX = e.taille.x > e.taille.z;
+		const float32 longueur = lelongX ? e.taille.x : e.taille.z, epaisseur = lelongX ? e.taille.z : e.taille.x;
+		const NkVec3f coin = e.centre - e.taille * 0.5f;
+		const int32 kMorceaux = 32;
+		const float32 kLarge = 0.12f; // largeur du cadre blanc
+
+		// Sous le départ de la courbe, le cadre descend droit jusqu'au socle, à 30 cm du sol.
+		const float32 socle = (0.30f - coin.y) / e.taille.y, k = kLarge / longueur, w = 0.02f / epaisseur;
+		if (socle < 0.f) {
+			PartieLongue(p, e, -k, 0.f, socle, 0.f, -w, 1.f + w, kBlanc);
+			PartieLongue(p, e, 1.f, 1.f + k, socle, 0.f, -w, 1.f + w, kBlanc);
+		}
+		for (int32 i = 0; i < kMorceaux; ++i) {
+			const float32 t0 = math::NK_PI_F * (float32)i / kMorceaux, t1 = math::NK_PI_F * (float32)(i + 1) / kMorceaux;
+			const float32 u0 = 0.5f - 0.5f * math::NkCos(t0), u1 = 0.5f - 0.5f * math::NkCos(t1); // le long de l'arche, 0 à 1
+			const float32 v0 = 0.94f * math::NkSin(t0), v1 = 0.94f * math::NkSin(t1);			  // la hauteur de la courbe
+			PartieLongue(p, e, u0, u1, v0 > v1 ? v0 : v1, 1.f, 0.f, 1.f, teinte);
+
+			const float32 dl = (u1 - u0) * longueur, dh = (v1 - v0) * e.taille.y, l = math::NkSqrt(dl * dl + dh * dh);
+			// Le milieu du morceau, reculé d'un demi-cadre vers le mur : le bord du cadre est alors sur la courbe.
+			const float32 le = (u0 + u1) * 0.5f * longueur - dh / l * kLarge * 0.5f;
+			const float32 ha = (v0 + v1) * 0.5f * e.taille.y + dl / l * kLarge * 0.5f;
+			const float32 angle = math::NkAtan2(dh, dl);
+			// 2 cm de plus en longueur pour fermer les joints, 4 cm de plus en épaisseur pour dépasser du mur.
+			if (lelongX)
+				PaveIncline(p, { coin.x + le, coin.y + ha, e.centre.z }, { l + 0.02f, kLarge, epaisseur + 0.04f },
+							NkMat4f::RotationZ(NkAngle::FromRad(angle)), kBlanc);
+			else
+				PaveIncline(p, { e.centre.x, coin.y + ha, coin.z + le }, { epaisseur + 0.04f, kLarge, l + 0.02f },
+							NkMat4f::RotationX(NkAngle::FromRad(-angle)), kBlanc);
+		}
+	}
+
+	// Le muret de l'arche PlayStation : un socle noir de 41 cm, puis blanc.
+	void Muret(const Pinceau &p, const piece::Element &e) {
+		PartieLongue(p, e, 0.f, 1.f, 0.f, 0.41f / e.taille.y, 0.f, 1.f, kNoir);
+		PartieLongue(p, e, 0.f, 0.97f, 0.41f / e.taille.y, 1.f, 0.1f, 0.9f, kBlanc);
+	}
+
+	// Un siège de conduite tourné vers z maximal : un socle, une assise à 30 cm et un dossier.
+	void Siege(const Pinceau &p, const piece::Element &e) {
+		const float32 assise = 0.30f / e.taille.y;
+		Partie(p, e, { 0.15f, 0.f, 0.f }, { 0.85f, 0.4f * assise, 0.8f }, kGris);
+		Partie(p, e, { 0.f, 0.4f * assise, 0.f }, { 1.f, assise, 0.6f }, kNoir);
+		Partie(p, e, { 0.05f, assise, 0.f }, { 0.95f, 1.f, 0.15f }, kNoir);
 	}
 
 	NkVec3f CouleurMur(const NkString &nom) {
@@ -172,6 +246,11 @@ namespace {
 	void Dessiner(const Pinceau &p, const piece::Element &e) {
 		if (e.type == "mur") Pave(p, e.centre, Epaissir(e, 0.01f).taille, CouleurMur(e.nom), 0.9f);
 		else if (e.type == "montant") Montant(p, e);
+		else if (e.type == "arche") Arche(p, e);
+		else if (e.type == "muret") Muret(p, e);
+		else if (e.type == "siege") Siege(p, e);
+		else if (e.type == "tablette") Pave(p, e.centre, e.taille, kNoir, 0.6f);
+		else if (e.type == "planche") PaveIncline(p, e.centre, e.taille, NkMat4f::RotationZ(NkAngle::FromDeg(-45.f)), kBlanc);
 		else if (e.type == "porte") Pave(p, e.centre, Epaissir(e, 0.05f).taille, kBois, 0.4f);
 		else if (e.type == "fenetre") {
 			const piece::Element cadre = Epaissir(e, 0.04f), vitre = Epaissir(e, 0.05f);
@@ -259,8 +338,8 @@ namespace piece {
 
 		r3d->BeginScene(scene);
 		const Pinceau p = { r3d, oeil.cube, oeil.materiau };
-		Pave(p, { -7.08f, -0.01f, 0.85f }, { 14.2f, 0.02f, 9.4f }, kSol, 0.25f);
-		Pave(p, { -7.08f, 2.51f, 0.85f }, { 14.2f, 0.02f, 9.4f }, kBlanc, 0.9f);
+		Pave(p, { -6.62f, -0.01f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kSol, 0.25f);
+		Pave(p, { -6.62f, 2.51f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kBlanc, 0.9f);
 		for (usize i = 0; i < salle.Size(); ++i) Dessiner(p, salle[i]);
 		if (auto *graphe = oeil.moteur->GetRenderGraph()) graphe->Execute(cmd);
 	}
