@@ -229,12 +229,16 @@ namespace {
 		morceau({ 0.025f, 0.026f, 0.006f }, { 0.018f, 0.014f, 0.018f }, kNoir);
 	}
 
-	// La télécommande : un corps noir, le bouton rouge au bout qui vise (z minimal) et le rond au milieu.
+	// Une télécommande : le corps, le bouton rouge au bout qui vise (z minimal) et le rond au milieu. Celle des
+	// climatiseurs est blanche, et debout contre le mur tant que personne ne l'a prise.
 	void Telecommande(const Pinceau &p, const piece::Element &e) {
-		const NkMat4f rotation = NkMat4f::RotationY(NkAngle::FromRad(e.lacet));
-		PaveIncline(p, e.centre, e.taille, rotation, e.vise ? kVise : kNoir);
-		PaveIncline(p, e.centre + rotation.TransformVector({ -0.012f, 0.010f, -0.088f }), { 0.009f, 0.004f, 0.009f }, rotation, kRefuse);
-		PaveIncline(p, e.centre + rotation.TransformVector({ 0.f, 0.010f, -0.010f }), { 0.022f, 0.004f, 0.022f }, rotation, kGris);
+		const bool debout = e.taille.y > e.taille.z;
+		const NkVec3f taille = debout ? NkVec3f(e.taille.x, e.taille.z, e.taille.y) : e.taille;
+		const NkMat4f rotation = debout ? NkMat4f::RotationX(NkAngle::FromDeg(90.f)) : NkMat4f::RotationY(NkAngle::FromRad(e.lacet));
+		const float32 dessus = taille.y * 0.5f, bout = taille.z * 0.5f - 0.012f;
+		PaveIncline(p, e.centre, taille, rotation, e.vise ? kVise : e.nom == "telecommande_clim" ? kBlanc : kNoir);
+		PaveIncline(p, e.centre + rotation.TransformVector({ -0.012f, dessus, -bout }), { 0.009f, 0.004f, 0.009f }, rotation, kRefuse);
+		PaveIncline(p, e.centre + rotation.TransformVector({ 0.f, dessus, -0.010f }), { 0.022f, 0.004f, 0.022f }, rotation, kGris);
 	}
 
 	// Une cage : 4 poteaux, un cadre en haut, et des barres à mi-hauteur sauf du côté par où on entre.
@@ -293,12 +297,13 @@ namespace {
 			PartieLongue(p, e, -k, 0.f, socle, 0.f, -w, 1.f + w, kBlanc);
 			PartieLongue(p, e, 1.f, 1.f + k, socle, 0.f, -w, 1.f + w, kBlanc);
 		}
+		NkVector<piece::Element> mur;
+		piece::Morceaux(e, mur);
+		for (usize i = 0; i < mur.Size(); ++i) Pave(p, mur[i].centre, mur[i].taille, teinte);
 		for (int32 i = 0; i < kMorceaux; ++i) {
 			const float32 t0 = math::NK_PI_F * (float32)i / kMorceaux, t1 = math::NK_PI_F * (float32)(i + 1) / kMorceaux;
 			const float32 u0 = 0.5f - 0.5f * math::NkCos(t0), u1 = 0.5f - 0.5f * math::NkCos(t1); // le long de l'arche, 0 à 1
 			const float32 v0 = 0.94f * math::NkSin(t0), v1 = 0.94f * math::NkSin(t1);			  // la hauteur de la courbe
-			PartieLongue(p, e, u0, u1, v0 > v1 ? v0 : v1, 1.f, 0.f, 1.f, teinte);
-
 			const float32 dl = (u1 - u0) * longueur, dh = (v1 - v0) * e.taille.y, l = math::NkSqrt(dl * dl + dh * dh);
 			// Le milieu du morceau, reculé d'un demi-cadre vers le mur : le bord du cadre est alors sur la courbe.
 			const float32 le = (u0 + u1) * 0.5f * longueur - dh / l * kLarge * 0.5f;
@@ -328,10 +333,10 @@ namespace {
 		Partie(p, e, { 0.05f, assise, 0.f }, { 0.95f, 1.f, 0.15f }, kNoir);
 	}
 
-	// Un climatiseur : un corps blanc et, dessous, la grille noire par où l'air sort.
+	// Un climatiseur : un corps blanc et, dessous, la grille par où l'air sort, noire à l'arrêt, bleue en marche.
 	void Climatiseur(const Pinceau &p, const piece::Element &e) {
 		Partie(p, e, { 0.f, 0.12f, 0.f }, { 1.f, 1.f, 1.f }, kBlanc, 0.4f);
-		Partie(p, e, { 0.1f, 0.f, 0.04f }, { 0.9f, 0.12f, 0.96f }, kNoir);
+		Partie(p, e, { 0.1f, 0.f, 0.04f }, { 0.9f, 0.12f, 0.96f }, piece::EstAllume(e) ? kEcranAllume : kNoir);
 	}
 
 	// Un casque VR posé au sol, la visière vers le mur (z minimal) : la visière, la mousse, deux branches et l'arrière.
@@ -384,7 +389,7 @@ namespace {
 		else if (e.type == "arche") Arche(p, e);
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
-		else if (e.type == "climatiseur") Climatiseur(p, e);
+		else if (e.type == "climatiseur" || e.type == "climatiseur_allume") Climatiseur(p, e);
 		else if (e.type == "manege_avant") Manege(p, e, 24.f, 0.f);
 		else if (e.type == "manege_arriere") Manege(p, e, -50.f, -35.f);
 		else if (e.type == "casque") Casque(p, e);
@@ -398,13 +403,13 @@ namespace {
 			const bool lelongX = e.taille.x > e.taille.z;
 			if (lelongX) Partie(p, vitre, { 0.05f, 0.05f, 0.f }, { 0.95f, 0.95f, 1.f }, kCiel, 0.2f);
 			else Partie(p, vitre, { 0.f, 0.05f, 0.05f }, { 1.f, 0.95f, 0.95f }, kCiel, 0.2f);
-		} else if (e.type == "tele" || e.type == "tele_allumee") {
+		} else if (e.type == "tele" || e.type == "tele_allume" || e.type == "ecran") {
 			Pave(p, e.centre, e.taille, kNoir, 0.3f);
 			// L'écran, un peu plus petit que le cadre et 2 mm devant lui.
 			const bool lelongX = e.taille.x > e.taille.z;
 			Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x - 0.03f, e.taille.y - 0.03f, e.taille.z + 0.004f)
 									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f),
-				 e.type == "tele" ? kEcran : kEcranAllume, 0.15f);
+				 piece::EstAllume(e) ? kEcranAllume : kEcran, 0.15f);
 		} else if (e.type == "etagere" || e.type == "tiroir" || e.nom == "comptoir") Creux(p, e);
 		else if (e.type == "manette") Manette(p, e);
 		else if (e.type == "telecommande") Telecommande(p, e);

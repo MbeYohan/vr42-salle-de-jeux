@@ -43,11 +43,14 @@ namespace piece {
 	// Les obstacles de la salle : les murs, les portes fermées, les meubles, les fauteuils, les barres des cages.
 	nkentseu::NkVector<Obstacle> Obstacles(const nkentseu::NkVector<Element> &elements);
 
-	// Les pavés pleins d'un meuble creux (le comptoir, le tiroir, une étagère et sa console), ajoutés à la suite de
+	// Les pavés pleins d'un meuble creux (le comptoir, le tiroir, une étagère et sa console, le haut d'une arche), ajoutés à la suite de
 	// morceaux. Faux si l'élément n'est pas creux. Le dessin et la saisie s'en servent tous les deux.
 	bool Morceaux(const Element &e, nkentseu::NkVector<Element> &morceaux);
 
-	// Vrai pour ce qui se prend à la main : les manettes et la télécommande.
+	// Vrai pour une télé ou un climatiseur allumé : le type du fichier, suivi de _allume.
+	bool EstAllume(const Element &e);
+
+	// Vrai pour ce qui se prend à la main : les manettes et les télécommandes.
 	bool EstObjet(const Element &e);
 
 	// Les volumes sur lesquels un objet se pose et qui cachent ce qui est derrière, avec le sol.

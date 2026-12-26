@@ -78,14 +78,14 @@ int main() {
 
 	// La télécommande. La tête et la main sont dans la salle PlayStation, la main montre une télé ou un mur.
 	interaction::Saisie r;
-	Verifie(Clic(r, -1.20f, 0.25f, Centre("telecommande")) && salle[r.tenu].type == "telecommande", "telecommande prise sur le comptoir");
+	Verifie(Clic(r, -2.15f, 1.35f, Centre("telecommande_tele")) && salle[r.tenu].nom == "telecommande_tele", "telecommande des teles prise sur le comptoir");
 	const NkVec3f tete = { -4.27f, 1.7f, -2.0f }, mainT = { -4.27f, 1.45f, -2.4f };
 	const auto montrer = [&](const NkVec3f &cible, const interaction::Saisie &qui) {
 		const NkVec3f d = cible - mainT;
 		return interaction::Telecommander(solides, salle, tete, mainT, d * (1.f / d.Len()), qui);
 	};
 	const piece::Element *vue = montrer(Centre("tele2"), r);
-	Verifie(vue != nullptr && vue->nom == "tele2" && vue->type == "tele_allumee", "la tele 2 s'allume");
+	Verifie(vue != nullptr && vue->nom == "tele2" && vue->type == "tele_allume", "la tele 2 s'allume");
 	Verifie(piece::Trouver(salle, "tele1")->type == "tele", "la tele 1 reste eteinte");
 	Verifie(montrer({ -4.45f, 1.27f, -3.85f }, r) == nullptr, "entre les deux teles : rien");
 	const piece::Element *autre = montrer(Centre("tele8"), r);
@@ -100,6 +100,28 @@ int main() {
 	std::printf("tele 8 allumee a travers le mur : %d fois sur 200\n", (int)traverses);
 	Verifie(traverses == 0, "une tele derriere un mur : rien");
 	Verifie(montrer(Centre("tele1"), interaction::Saisie()) == nullptr, "sans la telecommande en main : rien");
+	const auto depuis = [&](const NkVec3f &oeil, const NkVec3f &cible, const interaction::Saisie &qui) {
+		const NkVec3f vers = cible - oeil, d = vers * (1.f / vers.Len());
+		return interaction::Telecommander(solides, salle, oeil, oeil + d * 0.4f, d, qui);
+	};
+	const NkVec3f simus = { -10.8f, 1.7f, 3.2f }, hall = { -4.27f, 1.7f, 2.0f };
+	Verifie(depuis(simus, Centre("tele10"), r) == nullptr && depuis(simus, Centre("tele11"), r) == nullptr, "ecrans de conduite : ils ont leur telecommande");
+	Verifie(depuis(simus, Centre("tele9"), r) != nullptr, "la tele 9, a cote d'eux, s'allume");
+	Verifie(depuis(hall, Centre("clim_hall"), r) == nullptr, "la telecommande des teles ne fait rien aux climatiseurs");
+
+	// La télécommande des climatiseurs, au mur, prise debout dans le passage de 49 cm. Bras tendu, la main passerait
+	// à travers le mur : elle recule.
+	interaction::Saisie c;
+	const NkVec3f debout = { -0.99f, 1.7f, 0.25f }, murClim = Centre("telecommande_clim");
+	Verifie(interaction::PositionLibre(obstacles, debout), "place libre devant la telecommande des climatiseurs");
+	const NkVec3f versMur = murClim - debout;
+	interaction::Viser(solides, salle, debout, debout + versMur * (0.47f / versMur.Len()), versMur * (1.f / versMur.Len()), c);
+	Verifie(interaction::Cliquer(salle, c) && salle[c.tenu].nom == "telecommande_clim" && salle[c.tenu].taille.z > 0.16f, "elle est prise au mur, et couchee dans la main");
+	const piece::Element *clim = depuis(hall, Centre("clim_hall"), c);
+	Verifie(clim != nullptr && piece::EstAllume(*clim), "le climatiseur du hall se met en marche");
+	Verifie(depuis(hall, Centre("tele1"), c) == nullptr, "elle ne fait rien aux teles");
+	Verifie(depuis({ -6.8f, 1.7f, 1.3f }, Centre("clim_simu"), c) == nullptr, "climatiseur des simulateurs vise a travers le mur au-dessus de l'arche : rien");
+	Verifie(depuis(simus, Centre("clim_simu"), c) != nullptr, "le meme, depuis la salle des simulateurs : en marche");
 	std::printf("%d echec(s)\n", echecs);
 	return echecs == 0 ? 0 : 1;
 }

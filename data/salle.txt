@@ -97,6 +97,7 @@ fauteuil fauteuil_petite_2 -8.450 0.335 -3.600 0.740 0.670 0.500
 fauteuil fauteuils_fond -13.000 0.335 -1.400 0.500 0.670 1.500
 #
 # Les 15 teles. Grande 0.95 x 0.53, petite 0.70 x 0.43, mesurees. Places sur photo, ecart de 0.91 entre tele1 et tele2 mesure
+# ecran : les deux ecrans devant les sieges de conduite, ils ont leur propre telecommande
 tele tele1 -3.535 1.265 -3.815 0.950 0.530 0.070
 tele tele2 -5.395 1.265 -3.815 0.950 0.530 0.070
 tele tele3 -2.205 1.265 -0.675 0.070 0.530 0.950
@@ -106,8 +107,8 @@ tele tele6 -6.170 2.230 2.310 0.700 0.430 0.070
 tele tele7 -8.010 2.230 2.310 0.700 0.430 0.070
 tele tele8 -8.050 1.265 -0.965 0.950 0.530 0.070
 tele tele9 -10.460 1.435 5.430 0.950 0.530 0.070
-tele tele10 -11.850 1.365 5.430 0.700 0.430 0.070
-tele tele11 -12.730 1.365 5.430 0.700 0.430 0.070
+ecran tele10 -11.850 1.365 5.430 0.700 0.430 0.070
+ecran tele11 -12.730 1.365 5.430 0.700 0.430 0.070
 tele tele12 -13.140 1.400 2.520 0.070 0.430 0.700
 tele tele13 -13.140 1.450 0.940 0.070 0.530 0.950
 tele tele14 -8.280 1.335 -1.035 0.950 0.530 0.070
@@ -131,13 +132,14 @@ manege_avant manege1 -10.530 0.575 4.950 0.900 1.150 0.900
 manege_arriere manege2 -12.030 0.575 0.970 0.900 1.150 0.900
 # Le tiroir ouvert du comptoir, du cote de l'arche, a 0.80 mesure. Sa place au centimetre et sa taille sont estimees
 tiroir tiroir -2.000 0.825 0.672 0.500 0.050 0.275
-# Les 4 manettes PS5 du tiroir. Taille publiee, voir docs/PIECE.md. Les manettes et la telecommande se prennent et se posent
+# Les 4 manettes PS5 du tiroir. Taille publiee, voir docs/PIECE.md. Les manettes et les telecommandes se prennent et se posent
 manette manette1 -1.900 0.833 0.610 0.160 0.066 0.106
 manette manette2 -2.100 0.833 0.610 0.160 0.066 0.106
 manette manette3 -1.900 0.833 0.735 0.160 0.066 0.106
 manette manette4 -2.100 0.833 0.735 0.160 0.066 0.106
-# La telecommande des teles, sur le comptoir. Taille estimee sur photo, place supposee
-telecommande telecommande -1.100 0.810 0.660 0.044 0.020 0.200
+# La telecommande des teles, posee sur le comptoir, et celle des climatiseurs, accrochee au mur vert. Tailles et places estimees sur photo
+telecommande telecommande_tele -2.152 1.250 0.880 0.044 0.020 0.200
+telecommande telecommande_clim -0.810 1.335 0.013 0.050 0.170 0.025
 # La place de chaque manette sur les etageres des teles 1 et 2, a droite de la console, relevee sur photo
 place place_tele1_fond -3.420 0.432 -3.770 0.160 0.004 0.106
 place place_tele1_devant -3.420 0.432 -3.630 0.160 0.004 0.106

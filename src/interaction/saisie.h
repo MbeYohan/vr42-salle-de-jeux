@@ -1,4 +1,4 @@
-// Prendre une manette ou la télécommande, la poser, vérifier la place des manettes, allumer les télés.
+// Prendre une manette ou une télécommande, la poser, vérifier la place des manettes, allumer les télés et les clims.
 #pragma once
 
 #include "../piece/piece.h"
@@ -23,8 +23,9 @@ namespace interaction {
 	// Au clic : prend l'objet visé, ou pose celui qui est tenu. Faux si rien ne s'est passé.
 	bool Cliquer(nkentseu::NkVector<piece::Element> &salle, Saisie &saisie);
 
-	// Allume ou éteint la télé que la télécommande montre, à 8 m au plus. Rend la télé, ou nullptr s'il n'y en a pas au
-	// bout du rayon ou si la main ne tient pas la télécommande.
+	// Allume ou éteint l'appareil que la télécommande montre, à 8 m au plus. Chacune a les siens : les télés ou les
+	// climatiseurs. Rend l'appareil, ou nullptr s'il n'y en a pas au bout du rayon ou si la main ne tient pas de
+	// télécommande.
 	const piece::Element *Telecommander(const nkentseu::NkVector<piece::Element> &solides, nkentseu::NkVector<piece::Element> &salle,
 										const nkentseu::math::NkVec3f &tete, const nkentseu::math::NkVec3f &main,
 										const nkentseu::math::NkVec3f &direction, const Saisie &saisie);

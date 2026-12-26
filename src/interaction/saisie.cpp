@@ -57,19 +57,21 @@ namespace interaction {
 			return RecouvreAuSol(a, b) && math::NkFabs(a.centre.y - b.centre.y) < (a.taille.y + b.taille.y) * 0.5f - 0.001f;
 		}
 		// La main est à 50 cm de la tête, le corps s'arrête à 20 cm des murs : la main peut donc se trouver de l'autre
-		// côté d'un mur. Dans ce cas elle ne prend rien et ne pose rien.
-		bool MainLibre(const NkVector<Element> &solides, const NkVec3f &tete, const NkVec3f &main) {
+		// côté d'un mur, et y prendre quelque chose. Elle recule alors le long du bras, à 2 cm devant l'obstacle.
+		NkVec3f ReculerMain(const NkVector<Element> &solides, const NkVec3f &tete, const NkVec3f &main) {
 			const NkVec3f bras = main - tete;
 			const float32 longueur = bras.Len();
 			float32 t;
 			int32 axe;
-			return PremierSolide(solides, tete, bras * (1.f / longueur), longueur, t, axe) < 0;
+			if (PremierSolide(solides, tete, bras * (1.f / longueur), longueur, t, axe) < 0) return main;
+			return tete + bras * ((t > 0.02f ? t - 0.02f : 0.f) / longueur);
 		}
 		float32 Dessus(const Element &e) { return e.centre.y + e.taille.y * 0.5f; }
 	}
 
-	void Viser(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &main,
+	void Viser(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &bout,
 			   const NkVec3f &direction, Saisie &saisie) {
+		const NkVec3f main = ReculerMain(solides, tete, bout);
 		if (saisie.vise >= 0) salle[saisie.vise].vise = false;
 		saisie.vise = -1;
 		saisie.touche = false;
@@ -79,8 +81,6 @@ namespace interaction {
 			salle[saisie.tenu].lacet = math::NkAtan2(-direction.x, -direction.z);
 		}
 		saisie.arrivee = main;
-		if (!MainLibre(solides, tete, main)) return;
-
 		float32 t;
 		int32 axe;
 		saisie.touche = PremierSolide(solides, main, direction, kPortee, t, axe) >= 0;
@@ -123,9 +123,17 @@ namespace interaction {
 
 	bool Cliquer(NkVector<Element> &salle, Saisie &saisie) {
 		if (saisie.tenu < 0) {
+			if (saisie.vise < 0) return false;
 			saisie.tenu = saisie.vise;
-			if (saisie.tenu >= 0) salle[saisie.tenu].vise = false;
-			return saisie.tenu >= 0;
+			Element &objet = salle[saisie.tenu];
+			objet.vise = false;
+			// Un objet accroché debout contre un mur se couche dans la main : sa hauteur devient sa longueur.
+			if (objet.taille.y > objet.taille.z) {
+				const float32 hauteur = objet.taille.y;
+				objet.taille.y = objet.taille.z;
+				objet.taille.z = hauteur;
+			}
+			return true;
 		}
 		if (!saisie.permis) return false;
 		salle[saisie.tenu].centre = saisie.arrivee;
@@ -134,16 +142,19 @@ namespace interaction {
 		return true;
 	}
 
-	const Element *Telecommander(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &main,
+	const Element *Telecommander(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &bout,
 								 const NkVec3f &direction, const Saisie &saisie) {
-		if (saisie.tenu < 0 || salle[saisie.tenu].type != "telecommande" || !MainLibre(solides, tete, main)) return nullptr;
+		if (saisie.tenu < 0 || salle[saisie.tenu].type != "telecommande") return nullptr;
+		// Chaque télécommande n'agit que sur un type d'appareil. Les écrans de conduite, de type ecran, n'obéissent à aucune.
+		const NkString eteint = salle[saisie.tenu].nom == "telecommande_clim" ? "climatiseur" : "tele", allume = eteint + "_allume";
 		float32 t;
 		int32 axe;
-		const int32 premier = PremierSolide(solides, main, direction, kPorteeTele, t, axe);
+		const int32 premier = PremierSolide(solides, ReculerMain(solides, tete, bout), direction, kPorteeTele, t, axe);
 		if (premier < 0) return nullptr;
 		for (usize i = 0; i < salle.Size(); ++i) {
-			if (!salle[i].type.StartsWith("tele") || piece::EstObjet(salle[i]) || salle[i].nom != solides[premier].nom) continue;
-			salle[i].type = salle[i].type == "tele" ? "tele_allumee" : "tele";
+			if (salle[i].nom != solides[premier].nom) continue;
+			if (salle[i].type != eteint && salle[i].type != allume) return nullptr;
+			salle[i].type = salle[i].type == eteint ? allume : eteint;
 			return &salle[i];
 		}
 		return nullptr;

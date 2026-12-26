@@ -56,6 +56,7 @@ namespace piece {
 		return true;
 	}
 
+	bool EstAllume(const Element &e) { return e.type.EndsWith("_allume"); }
 	bool EstObjet(const Element &e) { return e.type == "manette" || e.type == "telecommande"; }
 
 	NkVector<Obstacle> Obstacles(const NkVector<Element> &elements) {
@@ -117,6 +118,16 @@ namespace piece {
 			if (e.taille.x > e.taille.z)
 				morceaux.PushBack({ e.type, e.nom, { e.centre.x - 0.17f, dessus + 0.195f, e.centre.z }, { 0.104f, 0.39f, 0.26f } });
 			else morceaux.PushBack({ e.type, e.nom, { e.centre.x, dessus + 0.025f, e.centre.z }, { 0.26f, 0.05f, 0.28f } });
+		} else if (e.type == "arche") {
+			// Le mur au-dessus de la courbe, en 32 marches d'angle égal. La courbe est une demi-ellipse.
+			const bool lelongX = e.taille.x > e.taille.z;
+			for (int32 i = 0; i < 32; ++i) {
+				const float32 t0 = math::NK_PI_F * (float32)i / 32.f, t1 = math::NK_PI_F * (float32)(i + 1) / 32.f;
+				const float32 u0 = 0.5f - 0.5f * math::NkCos(t0), u1 = 0.5f - 0.5f * math::NkCos(t1); // le long de l'arche, 0 à 1
+				const float32 v0 = 0.94f * math::NkSin(t0), v1 = 0.94f * math::NkSin(t1);			  // la hauteur de la courbe
+				const float32 v = v0 > v1 ? v0 : v1;
+				morceaux.PushBack(lelongX ? Pave(e, { u0, v, 0.f }, { u1, 1.f, 1.f }) : Pave(e, { 0.f, v, u0 }, { 1.f, 1.f, u1 }));
+			}
 		} else return false;
 		return true;
 	}
@@ -126,8 +137,8 @@ namespace piece {
 		solides.PushBack({ "sol", "sol", { -6.62f, -0.05f, 0.85f }, { 13.3f, 0.1f, 9.4f } });
 		for (usize i = 0; i < elements.Size(); ++i) {
 			const Element &e = elements[i];
-			// La boîte d'une arche ou d'une cage est surtout du vide. Un objet bouge : la saisie le traite à part.
-			if (e.type == "arche" || e.type == "planche" || e.type == "cage" || e.type == "cage_cote") continue;
+			// La boîte d'une cage est surtout du vide. Un objet bouge : la saisie le traite à part.
+			if (e.type == "planche" || e.type == "cage" || e.type == "cage_cote") continue;
 			if (EstObjet(e) || e.type == "place") continue;
 			if (!Morceaux(e, solides)) solides.PushBack(e);
 		}

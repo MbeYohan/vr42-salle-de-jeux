@@ -436,7 +436,7 @@ int nkmain(const NkEntryState &state) {
 		{ "viser", nkxr::NkXrActionType::NK_XR_ACTION_POSE, nkxr::NkXrActionUsage::NK_XR_USAGE_AIM_POSE });
 	const nkxr::NkXrActionHandle attraper = actions.CreateAction(
 		{ "attraper", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_GRAB });
-	const nkxr::NkXrActionHandle appuyer = actions.CreateAction( // clic gauche : le bouton de la télécommande
+	const nkxr::NkXrActionHandle appuyer = actions.CreateAction( // clic gauche : le bouton d'une télécommande
 		{ "appuyer", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_SELECT });
 	if (!session->AttachActionSet(actions)) logger.Errorf("[VR42] les actions de la main ont ete refusees\n");
 	NkVector<piece::Element> reperes; // ce que la main montre, dessiné par-dessus la salle
@@ -622,9 +622,9 @@ int nkmain(const NkEntryState &state) {
 						remplies = interaction::CompterPlaces(salle, saisie);
 					}
 					if (session->GetActionStateBool(appuyer, bouton) && bouton.changed && bouton.current) {
-						const piece::Element *ecran = interaction::Telecommander(solides, salle, corps, place, direction, saisie);
-						if (ecran != nullptr)
-							logger.Infof("[VR42] telecommande : %s %s\n", ecran->nom.CStr(), ecran->type == "tele" ? "eteinte" : "allumee");
+						const piece::Element *appareil = interaction::Telecommander(solides, salle, corps, place, direction, saisie);
+						if (appareil != nullptr)
+							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
 					}
 					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
 					// l'objet se poserait, vert s'il est permis, rouge sinon.
@@ -707,10 +707,12 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] deplacement : %.2f m demandes, %.2f m parcourus, arrivee en (%.2f, %.2f, %.2f), place %s\n",
 				 distanceDemandee, distanceParcourue, corps.x, corps.y, corps.z,
 				 interaction::PositionLibre(obstacles, corps) ? "libre" : "INTERDITE");
-	int32 allumees = 0;
-	for (usize i = 0; i < salle.Size(); ++i)
-		if (salle[i].type == "tele_allumee") ++allumees;
-	logger.Infof("[VR42] ouverture : %d manettes en place, %d teles allumees\n", remplies, allumees);
+	int32 teles = 0, clims = 0;
+	for (usize i = 0; i < salle.Size(); ++i) {
+		if (salle[i].type == "tele_allume") ++teles;
+		if (salle[i].type == "climatiseur_allume") ++clims;
+	}
+	logger.Infof("[VR42] ouverture : %d manettes en place, %d teles et %d climatiseurs en marche\n", remplies, teles, clims);
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
 	AfficherTemps("temps de dessin seul", tempsDessin);
