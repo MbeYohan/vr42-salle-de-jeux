@@ -3,8 +3,8 @@
 //
 // Chaque image :
 //   1. NKXR : WaitFrame, BeginFrame, LocateViews (la pose et le champ de vision de chaque oeil) ;
-//   2. NKRenderer : pour chaque oeil, un sol en grille et un cube en fil de fer, projetés avec la pose
-//      de l'oeil, dessinés en 2D dans sa moitié de fenêtre ;
+//   2. NKRenderer : pour chaque oeil, la salle de data/salle.txt en fil de fer, projetée avec la pose
+//      de l'oeil, dessinée en 2D dans sa moitié de fenêtre ;
 //   3. NKXR : EndFrame.
 // À la fermeture, le journal donne le temps d'image : moyenne, médiane, centile 99, pire image, images lentes.
 //
@@ -32,6 +32,8 @@
 
 #include "NKAudio/NkAudio.h"
 #include "NKXR/NKXR.h"
+
+#include "piece/piece.h"
 
 using namespace nkentseu;
 using namespace nkentseu::renderer;
@@ -104,27 +106,54 @@ namespace {
 		if (CouperAuPanneau(p, ea, eb)) r2d->DrawLine(ea, eb, couleur, 2.f);
 	}
 
-	// Ce que voit un oeil : une grille au sol et un cube d'un mètre, à trois mètres devant.
-	void DessinerOeil(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p) {
+	// Où l'on se tient au départ : dans la porte d'entrée, face à la salle PlayStation. Le simulateur place la
+	// tête en (0, 1.7, 0) : on ajoute ce décalage à la position des yeux.
+	const NkVec3f kDepart = { -4.27f, 0.f, 2.9f };
+
+	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
+	const piece::Cote kCotes[] = {
+		{ "comptoir", "mur_fenetre", 'x', 0.54f },
+		{ "montant_droit", "montant_gauche", 'x', 3.03f },
+		{ "tele1", "tele2", 'x', 0.91f },
+		{ "poste1", "mur_tele3", 'x', 0.80f },
+		{ "poste1", "poste3", 'z', 0.70f },
+	};
+	constexpr float32 kTolerance = 0.02f; // la scène doit être juste à 2 cm
+
+	NkVec4f Couleur(const NkString &type) {
+		if (type == "mur") return { 0.55f, 0.55f, 0.45f, 1.f };
+		if (type == "ouverture") return { 0.35f, 0.65f, 0.95f, 1.f };
+		if (type == "tele" || type == "etagere") return { 0.95f, 0.60f, 0.20f, 1.f };
+		if (type == "cage") return { 0.40f, 0.40f, 0.45f, 1.f };
+		return { 0.45f, 0.80f, 0.50f, 1.f }; // meuble, fauteuil
+	}
+
+	// Les 12 arêtes d'une boîte. Un sommet a pour numéro 3 bits : x, y et z, au début ou à la fin de la boîte.
+	// Une arête relie deux sommets qui ne diffèrent que d'un bit.
+	void Boite(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p, const piece::Element &e) {
+		NkVec3f c[8];
+		for (int32 i = 0; i < 8; ++i)
+			c[i] = { e.centre.x + ((i & 1) ? 0.5f : -0.5f) * e.taille.x, e.centre.y + ((i & 2) ? 0.5f : -0.5f) * e.taille.y,
+					 e.centre.z + ((i & 4) ? 0.5f : -0.5f) * e.taille.z };
+		const NkVec4f couleur = Couleur(e.type);
+		for (int32 i = 0; i < 8; ++i)
+			for (int32 bit = 1; bit <= 4; bit *= 2)
+				if ((i & bit) == 0) Segment(r2d, vue, p, c[i], c[i | bit], couleur);
+	}
+
+	// Ce que voit un oeil : une grille au sol, une ligne par mètre, et tous les éléments de la salle.
+	void DessinerOeil(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p,
+					  const NkVector<piece::Element> &salle) {
 		r2d->FillRect({ p.x, p.y, p.l, p.h }, { 0.06f, 0.07f, 0.10f, 1.f });
-		const NkVec4f grille = { 0.30f, 0.32f, 0.38f, 1.f };
-		for (int32 i = -4; i <= 4; ++i) {
-			const float32 k = (float32)i;
-			Segment(r2d, vue, p, { k, 0.f, -8.f }, { k, 0.f, 0.f }, grille);
-			Segment(r2d, vue, p, { -4.f, 0.f, k - 4.f }, { 4.f, 0.f, k - 4.f }, grille);
-		}
-		const NkVec4f orange = { 0.95f, 0.60f, 0.20f, 1.f };
-		const float32 x0 = -0.5f, x1 = 0.5f, y0 = 0.f, y1 = 1.f, z0 = -3.5f, z1 = -2.5f;
-		const NkVec3f c[8] = { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 },
-							   { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } };
-		const int32 aretes[12][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 }, { 4, 5 }, { 5, 6 },
-									  { 6, 7 }, { 7, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
-		for (int32 a = 0; a < 12; ++a) Segment(r2d, vue, p, c[aretes[a][0]], c[aretes[a][1]], orange);
+		const NkVec4f grille = { 0.18f, 0.19f, 0.24f, 1.f };
+		for (int32 x = -14; x <= 0; ++x) Segment(r2d, vue, p, { (float32)x, 0.f, -4.f }, { (float32)x, 0.f, 6.f }, grille);
+		for (int32 z = -4; z <= 6; ++z) Segment(r2d, vue, p, { -14.f, 0.f, (float32)z }, { 0.f, 0.f, (float32)z }, grille);
+		for (usize i = 0; i < salle.Size(); ++i) Boite(r2d, vue, p, salle[i]);
 		r2d->DrawRect({ p.x, p.y, p.l, p.h }, { 0.5f, 0.5f, 0.55f, 1.f }, 1.f);
 	}
 
 	// Le panneau de consignes, ancré dans la salle : il reste à sa place quand la tête tourne.
-	constexpr float32 kPanneauX = -0.6f, kPanneauY = 1.7f, kPanneauZ = -1.5f; // centre, en mètres
+	constexpr float32 kPanneauX = -4.27f, kPanneauY = 2.2f, kPanneauZ = 1.4f; // centre, en mètres : à 1.5 m du départ, au-dessus de la vue
 	constexpr float32 kDistanceLecture = 1.5f; // la distance pour laquelle on choisit la taille des lettres
 	constexpr float32 kPixelsVises = 24.f;     // le cours : une lettre se lit sans effort à partir de 20 pixels
 	constexpr float32 kMarge = 0.03f;          // entre le texte et le bord du panneau, en mètres
@@ -259,6 +288,33 @@ void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau
 		}
 	}
 
+	// Le mètre virtuel : un trait jaune entre deux éléments, avec sa longueur en cm écrite au milieu.
+	void DessinerMetres(NkRender2D *r2d, NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p,
+						const NkVector<piece::Element> &salle) {
+		for (const piece::Cote &cote : kCotes) {
+			NkVec3f a, b;
+			if (!piece::Mesurer(salle, cote, a, b)) continue;
+			Segment(r2d, vue, p, a, b, { 1.f, 0.9f, 0.1f, 1.f });
+			const NkString cm = NkString::Format("%.0f cm", a.Distance(b) * 100.f);
+			const NkVec3f milieu = (a + b) * 0.5f;
+			EcrireLigne(texte, vue, p, { milieu.x, milieu.y + 0.05f, milieu.z }, cm.CStr(), 0.15f);
+		}
+	}
+
+	// Écrit dans le journal, pour chaque cote, la valeur du ruban, celle de la scène et leur écart.
+	void VerifierCotes(const NkVector<piece::Element> &salle) {
+		for (const piece::Cote &cote : kCotes) {
+			NkVec3f a, b;
+			if (!piece::Mesurer(salle, cote, a, b)) {
+				logger.Errorf("[VR42] metre : %s ou %s absent de la salle\n", cote.a, cote.b);
+				continue;
+			}
+			const float32 scene = a.Distance(b), ecart = math::NkFabs(scene - cote.releve);
+			logger.Infof("[VR42] metre : %s - %s : ruban %.3f m, scene %.3f m, ecart %.3e m, %s\n", cote.a, cote.b,
+						 cote.releve, scene, ecart, ecart <= kTolerance ? "juste a 2 cm" : "FAUX");
+		}
+	}
+
 	// Les premières images compilent les nuanceurs et créent les pipelines : elles ne disent rien du
 	// régime normal. On les écarte des statistiques.
 	constexpr usize kChauffe = 30;
@@ -359,6 +415,11 @@ int nkmain(const NkEntryState &state) {
 	gSansCache = sansCache;
 	const uint32 nbYeux = unOeil ? 1u : (uint32)nkxr::NK_XR_EYE_COUNT;
 
+	NkVector<piece::Element> salle;
+	if (!piece::Charger("data/salle.txt", salle)) return 6;
+	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
+	VerifierCotes(salle);
+
 	NkWindowConfig cfg;
 	cfg.title = "VR-42 (simulateur NKXR)";
 	cfg.width = 1600; // assez de pixels par oeil pour qu'un panneau lisible garde une taille raisonnable
@@ -408,21 +469,23 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] simulateur : latence %.1f ms, cadence annoncee %.1f Hz\n",
 				 (double)xd.simulator.latencySeconds * 1000.0, (double)xd.simulator.displayHz);
 
-	// Le son placé : un bruit rose en boucle, posé au centre du cube. Repris de mon exercice 10 du sprint 14.
+	// Le son placé : un bruit rose en boucle, posé sur la télé 1. Repris de mon exercice 10 du sprint 14.
 	audio::AudioEngine &moteur = audio::AudioEngine::Instance();
 	const bool audioOk = moteur.Initialize();
 	audio::AudioSample bruit = audio::AudioGenerator::GenerateNoise(2.0f, audio::WaveformType::NOISE_PINK);
 	audio::VoiceParams vp;
 	vp.looping = true;
 	vp.source3d.positional = true;
-	vp.source3d.position[0] = 0.f;
-	vp.source3d.position[1] = 0.5f;
-	vp.source3d.position[2] = -3.f;
+	const piece::Element *tele = piece::Trouver(salle, "tele1");
+	const NkVec3f source = tele != nullptr ? tele->centre : NkVec3f(0.f, 0.f, 0.f);
+	vp.source3d.position[0] = source.x;
+	vp.source3d.position[1] = source.y;
+	vp.source3d.position[2] = source.z;
 	vp.source3d.minDistance = 1.0f;
 	vp.source3d.maxDistance = 100.0f;
 	audio::AudioHandle voix = audioOk ? moteur.Play(bruit, vp) : audio::AudioHandle{};
-	logger.Infof("[VR42] son : moteur audio %s, source au centre du cube (0.0, 0.5, -3.0)\n",
-				 audioOk ? "demarre" : "absent");
+	logger.Infof("[VR42] son : moteur audio %s, source sur la tele 1 (%.2f, %.2f, %.2f)\n",
+				 audioOk ? "demarre" : "absent", source.x, source.y, source.z);
 
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
@@ -484,8 +547,10 @@ int nkmain(const NkEntryState &state) {
 				}
 				enAttente.PushBack({ fs.predictedDisplayTime, vuesPredites[0].orientation, vuesMaintenant[0].orientation });
 				avance.PushBack((float64)(fs.predictedDisplayTime - maintenant) * 1e-6);
-				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil)
+				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil) {
 					vues[oeil] = sansPrediction ? vuesMaintenant[oeil] : vuesPredites[oeil];
+					vues[oeil].position = vues[oeil].position + kDepart;
+				}
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -519,7 +584,8 @@ int nkmain(const NkEntryState &state) {
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
 					if (vuesOk) {
-						DessinerOeil(r2d, vues[oeil], panneaux[oeil]);
+						DessinerOeil(r2d, vues[oeil], panneaux[oeil], salle);
+						DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
 						if (panneauPret)
 							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau);
 					} else
