@@ -407,7 +407,7 @@ int nkmain(const NkEntryState &state) {
 	int32 remplies = interaction::CompterPlaces(salle, saisie);
 
 	NkWindowConfig cfg;
-	cfg.title = "VR-42 (simulateur NKXR)";
+	cfg.title = "VR-42 (simulateur NKXR) - Echap libere la souris, un clic la reprend";
 	cfg.width = 1600; // assez de pixels par oeil pour qu'un panneau lisible garde une taille raisonnable
 	cfg.height = 800;
 	cfg.centered = true;
@@ -519,13 +519,28 @@ int nkmain(const NkEntryState &state) {
 	NkVec3f corps, tetePrecedente;
 	float32 distanceDemandee = 0.f, distanceParcourue = 0.f;
 	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
+	// La tête suit la souris : si le curseur sort de la fenêtre, un clic ouvre une autre application. On l'enferme donc
+	// dans la fenêtre et on le cache. Pas pendant une mesure automatique (--images), qui n'a pas besoin de la souris.
+	bool sourisPrise = false;
+	const auto tenirSouris = [&](bool tenir) {
+		if (imagesMax != 0) return;
+		fenetre.ClipMouseToClient(tenir);
+		// ShowMouse compte les appels : cacher deux fois demanderait de montrer deux fois. On ne l'appelle qu'au changement.
+		if (tenir != sourisPrise) fenetre.ShowMouse(!tenir);
+		sourisPrise = tenir;
+	};
+	tenirSouris(true);
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
 		while (NkEvents().PollEvent(ev)) {
 			if (ev->As<NkWindowCloseEvent>() != nullptr) tourne = false;
-			if (auto *touche = ev->As<NkKeyPressEvent>())
+			if (auto *touche = ev->As<NkKeyPressEvent>()) {
 				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
+				if (touche->GetKey() == NkKey::NK_ESCAPE) tenirSouris(false);
+			}
+			if (ev->As<NkWindowFocusLostEvent>() != nullptr) tenirSouris(false); // Alt+Tab, ou une autre fenêtre devant
+			if (ev->As<NkMouseButtonPressEvent>() != nullptr) tenirSouris(true);
 		}
 		nkxr::NkXrEvent xe;
 		while (session->PollEvent(xe)) {
@@ -534,6 +549,13 @@ int nkmain(const NkEntryState &state) {
 				session->Begin();
 		}
 		if (!tourne) break;
+		// Une fenêtre réduite a une taille de 0. Demander à Vulkan une image de cette taille fait planter le pilote : on
+		// attend sans dessiner.
+		if (fenetre.IsMinimized()) {
+			if (sourisPrise) tenirSouris(false); // Windows n'annonce pas toujours la perte du focus dans ce cas
+			NkChrono::Sleep((int64)20);
+			continue;
+		}
 
 		bool vuesOk = false;
 		nkxr::NkXrFrameState fs;
@@ -676,6 +698,8 @@ int nkmain(const NkEntryState &state) {
 		++image;
 		if (imagesMax != 0 && image >= imagesMax) tourne = false;
 	}
+
+	tenirSouris(false); // sinon le curseur pourrait rester enfermé après la fin du programme
 
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
