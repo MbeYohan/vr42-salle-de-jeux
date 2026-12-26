@@ -59,3 +59,19 @@ Option B : construire avec les valeurs disponibles, dans un fichier séparé du 
 Raison : avec l'option B, une cote reprise au ruban change un nombre dans data/salle.txt, sans recompiler. Les murs, les télés et le comptoir sont là pour tester le déplacement. Le prix : les positions estimées sont justes à 10 cm près environ, alors que la scène doit l'être à 2 cm. Tant qu'elles ne sont pas reprises, je ne peux pas dire que toute la salle respecte la tolérance.
 
 Ce qui peut mentir : le mètre virtuel compare la scène au relevé. Sur 6 cotes mesurées, il écrit « juste a 2 cm ». Il ne dit rien des positions estimées, parce qu'il n'y a pas de valeur au ruban pour les juger.
+
+### Arrêter le joueur avec des rectangles au sol, sans NKCollision
+
+Choix : chaque mur, meuble, fauteuil et barre de cage devient un rectangle vu de dessus. Le joueur est un cercle de 20 cm de rayon. La fonction `PositionLibre` refuse une place si le cercle touche un rectangle. Je l'ai décidé le 26 décembre.
+
+Problème : le simulateur avance la tête sans connaître la salle. On traversait les murs, le comptoir et les fauteuils.
+
+Option A : le kit NKCollision, avec ses formes en 3D et son monde de collision. Il gère des formes tournées et des objets qui bougent. Il n'est pas dans le kit R3D, il faudrait une dépendance de plus.
+
+Option B : écrire le test nous-mêmes. Il cherche le point du rectangle le plus proche du joueur et compare la distance au rayon.
+
+Raison : dans cette salle, tous les murs et les meubles sont droits et immobiles, un rectangle suffit. Le test tient en 4 lignes que nous savons expliquer. Le rayon vient de la salle : le passage pour entrer derrière le comptoir fait environ 49 cm, un joueur de 40 cm y entre. Le prix : la hauteur ne compte pas. Le joueur passe par-dessus ce qui fait moins de 20 cm, comme les casques posés au sol, et l'estrade de 30 cm l'arrête alors qu'on peut y monter en vrai.
+
+Ce qui peut mentir : ne tester que l'arrivée. Les murs n'ont pas d'épaisseur, et une image lente peut donner un pas de 1.875 m (7.5 m/s avec Maj, pendant 0.25 s). L'arrivée est libre, mais de l'autre côté du mur. Le pas est donc coupé en morceaux de 5 cm. Le test `TestDeplacement` essaie 90 576 déplacements dans la salle : aucun ne traverse un obstacle. Sans la découpe, 5 015 finiraient là où l'on ne peut pas aller.
+
+![En vert, les places où le centre du joueur peut aller](docs/images/places-permises.png)

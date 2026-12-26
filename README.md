@@ -21,4 +21,12 @@ jenga build --config Release
 .\Build\Bin\Release-Windows\VR42\VR42.exe --ipd 0.063
 ```
 
-Souris : la tête. ZQSD : se déplacer. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
+Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
+
+## Vérifier le déplacement
+
+```
+.\Build\Bin\Release-Windows\TestDeplacement\TestDeplacement.exe
+```
+
+À lancer depuis la racine du dépôt. Le test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle.
