@@ -79,6 +79,8 @@ L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. 
 | Climatiseur du hall, au-dessus de la fenêtre | -22 à 0 | 4 à 96 | taille et place estimées sur photo |
 | Climatiseur des simulateurs | -1325 à -1303 | 460 à 552 | estimée sur photo, vue de loin, la moins sûre |
 | 5 casques VR, au sol dans le couloir, dont 1 dans sa boîte | -857 à -742 | -84 à -44 | estimée sur photo |
+| Tiroir ouvert du comptoir, avec 4 manettes PS5 | -150 à -100 | 53 à 81 | hauteur de 80 mesurée, place et taille estimées |
+| Places des manettes, 2 par étagère, sous les télés 1 et 2 | -350 à -334 et -536 à -520 | -382 à -358 | estimées sur photo, à droite de la console |
 | Porte scellée au bout du couloir | -1012 à -942 | -100 | largeur mesurée, elle ne s'ouvre pas |
 
 Une position estimée vient d'un calcul sur les photos, avec une télé de 95 et le comptoir de 180 comme règles. Elle est juste à 10 cm près environ. La scène doit l'être à 2 cm : ces positions restent à reprendre au ruban, et le fichier de la salle change sans que le programme change.

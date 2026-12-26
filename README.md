@@ -21,12 +21,13 @@ jenga build --config Release
 .\Build\Bin\Release-Windows\VR42\VR42.exe --ipd 0.063
 ```
 
-Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
+Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette visée, puis la poser. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
 
-## Vérifier le déplacement
+## Vérifier le déplacement et la saisie
 
 ```
 .\Build\Bin\Release-Windows\TestDeplacement\TestDeplacement.exe
+.\Build\Bin\Release-Windows\TestSaisie\TestSaisie.exe
 ```
 
-À lancer depuis la racine du dépôt. Le test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle.
+À lancer depuis la racine du dépôt. Le premier test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle. Le second prend les 4 manettes dans le tiroir, les pose à leur place, puis essaie ce qui doit être refusé.
