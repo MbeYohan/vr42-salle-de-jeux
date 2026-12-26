@@ -58,7 +58,10 @@ L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. 
 
 | Élément | x | z | D'où vient la position |
 |---|---|---|---|
-| Comptoir | -234 à -54 | 20 à 104 | x mesuré, z estimé sur photo |
+| Comptoir, bout côté arche | -234 à -54 | 20 à 104 | x mesuré, z estimé sur photo |
+| Comptoir, bout côté fenêtre, plus court | -54 | 49 à 104 | estimée sur photo, l'entrée passe derrière |
+| Simulateur de montagnes russes, près de l'arche | -1103 à -1008 | 457 à 532 | taille et place estimées sur photo, à 20 cm près |
+| Simulateur de montagnes russes, dernière cage | -1250 à -1155 | 60 à 135 | taille et place estimées sur photo, à 20 cm près |
 | Salle PlayStation | -672 à -217 | -385 à 0 | déduite : 277 - 60 = 217, puis 217 + 455 = 672 |
 | Fauteuils du poste 1 | -447 à -297 | -295 à -245 | x mesuré, z estimé |
 | Fauteuils du poste 2 | -602 à -452 | -295 à -245 | x mesuré, z estimé |
@@ -119,6 +122,8 @@ Ce que ce contrôle ne dit pas : il compare la scène au relevé, pas à la vrai
 
 **L'arrière du comptoir.** J'avais estimé 50 entre le comptoir et le mur vert. En ajoutant le climatiseur, j'ai comparé la scène à une photo prise depuis l'arche : le comptoir y était décalé d'une trentaine de centimètres. Ses 4 coins, calculés sur cette photo, donnent un arrière à 21 ou 22 du mur. Je mets 20, et cette distance est la première à reprendre au ruban, parce que le tiroir des manettes est là.
 
+**L'entrée du comptoir.** Je l'avais dessiné profond de 84 aux deux bouts. Avec 20 derrière, personne ne pouvait y entrer. Les photos montrent un comptoir en U : le bout côté fenêtre ne fait que 55 environ, ce qui laisse un passage d'environ 49 le long du mur vert, après les 54 mesurés le long de la fenêtre. Une cote juste ne suffit pas, il faut aussi vérifier qu'on peut passer.
+
 **La longueur du hall.** Le mur de la porte donne 330 + 195 + 203 + 110 + 60 = 898. Pour le mur d'en face, j'avais d'abord trouvé 277 + 303 + 92 + 160 + 138 + 59 = 1029, donc 131 de trop. Le muret était compté deux fois : les 160 partent de son début, pas de sa fin. Sans lui, 277 + 303 + 160 + 138 + 59 = 937. Il reste 937 - 898 = 39 : c'est l'épaisseur du mur de l'arche des simulateurs. Le premier mur s'arrête à sa face côté hall, le second à sa face côté simulateurs. Deux photos le confirment : 887 pour la première face, 938 pour la seconde.
 
 Le signe était sur les photos depuis le début : la cage du hall touche l'arche, et mon plan laissait 149 entre les deux.
@@ -129,4 +134,4 @@ Une chaîne de cotes ne prouve rien seule. Il en faut une deuxième, prise sur l
 
 Chaque cote a été prise une seule fois, et je n'ai pas mesuré les diagonales : je ne peux donc pas affirmer que les murs sont d'équerre. Il manque aussi une photo du ruban posé, l'épaisseur du mur de l'arche au ruban, et la hauteur de la deuxième porte du hall. Les télés des cages sont inclinées vers le bas dans la vraie salle, elles sont droites dans la scène.
 
-La scène n'a pas encore le simulateur de montagnes russes ni les volants.
+La scène n'a pas encore les volants ni le tabouret derrière le comptoir.
