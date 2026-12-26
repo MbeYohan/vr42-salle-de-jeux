@@ -332,3 +332,38 @@ travail de ces deux lignes est tres petit devant le reste du dessin. Pour mesure
 gain, il faudrait chronometrer EcrireLigne seule, avec bien plus d'appels.
 Je garde la nouvelle version : elle donne le meme affichage, ne coute pas plus, et supprime
 des calculs repetes ; mais je ne dis pas qu'elle est plus rapide de maniere prouvee.
+
+## S4 : la lumière peinte, et le coût du deuxième œil sur la carte graphique, Yohan Mbe
+
+Peindre la lumière sur les faces fait passer l'image de 36.201 ms à 6.930 ms, soit au moins 5.2 fois moins.
+
+Machine : Acer Nitro AN515-57, carte intégrée Intel UHD Graphics, écran à 144 Hz, Vulkan, version Release. 26 décembre 2026, vers 20 h 26. Tête figée à l'entrée (`NK_XR_SIM_POSE="0,0,0,1.7,0"`), salle de 45 éléments, 400 images par lancement, les 30 premières écartées. 3 passes, en alternant les deux versions. Les lancements avec un œil ont été faits juste après.
+
+- lumière peinte : `VR42.exe --images 400`
+- lumière calculée à chaque pixel : `VR42.exe --images 400 --pbr`
+- la même, un seul œil : `VR42.exe --images 400 --pbr --un-oeil`
+
+Temps d'image, médiane / centile 99, en ms :
+
+| passe | lumière peinte, 2 yeux | par pixel, 2 yeux | par pixel, 1 œil |
+|---|---|---|---|
+| 1 | 6.942 / 8.219 | 35.980 / 43.332 | 18.754 / 22.745 |
+| 2 | 6.930 / 7.759 | 36.201 / 41.268 | 18.682 / 20.333 |
+| 3 | 6.928 / 7.795 | 36.342 / 44.712 | 18.671 / 20.621 |
+| médiane des 3 | 6.930 | 36.201 | 18.682 |
+
+### Ce que j'ai changé
+
+Le matériau par défaut du kit calcule la lumière à chaque pixel. Dans la salle, tous les pavés sont alignés sur les axes, donc une face tournée vers le haut reçoit la même lumière partout. Je l'ai peinte une fois dans la couleur des 6 faces du cube, et le matériau Unlit du kit affiche cette couleur sans rien calculer.
+
+J'avais d'abord accusé les ombres, l'occlusion ambiante et le halo. Je les ai coupés et l'image est restée à 33.8 ms : ce n'était pas eux. Avec 4 fois moins de pixels, elle est descendue à 11.4 ms, ce qui désigne le calcul par pixel. Ces deux essais n'ont été lancés qu'une fois.
+
+### Le deuxième œil
+
+36.201 / 18.682 = 1.938. Quand la carte graphique fait le gros du travail, le deuxième œil double presque le temps d'image. La mesure précédente donne 1.4, parce qu'elle chronomètre le processeur seul, avant l'affichage.
+
+### Là où ces chiffres trompent
+
+6.930 ms est la durée d'une image de l'écran (1000 / 144 = 6.944). Le programme attend l'écran, donc le vrai temps de dessin est plus court et je ne le connais pas. Le gain de 5.2 est un minimum. Pour la même raison, comparer un œil et deux avec la lumière peinte donnerait deux fois 6.9 ms, et ferait croire que le deuxième œil est gratuit.
+
+La lumière peinte a un prix : pas d'ombre portée, et un meuble tourné de 45 degrés aurait une lumière fausse.
