@@ -72,7 +72,7 @@ La manette PS5 n'a pas été mesurée. Ses dimensions sont celles d'une fiche pu
 
 ![La salle dans le simulateur, vue de la porte d'entrée](images/salle-simulateur.png)
 
-Le programme lit la salle dans data/salle.txt. Un mètre virtuel, en jaune, est tendu entre deux éléments et affiche sa longueur. Au démarrage, il compare 5 cotes au ruban. Journal du 26 décembre 2026, Acer Nitro AN515-57 :
+Le programme lit la salle dans data/salle.txt et dessine chaque meuble avec quelques pavés. Les couleurs sont choisies à l'œil sur les photos. La touche M montre un mètre virtuel, en jaune : il est tendu entre deux éléments et affiche sa longueur. La hauteur de la deuxième porte du hall n'est pas mesurée, je l'ai mise à 215 comme la porte principale. Au démarrage, il compare 5 cotes au ruban. Journal du 26 décembre 2026, Acer Nitro AN515-57 :
 
 ```
 [VR42] metre : comptoir - mur_fenetre : ruban 0.540 m, scene 0.540 m, ecart 5.960e-08 m, juste a 2 cm
