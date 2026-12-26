@@ -23,8 +23,9 @@ namespace piece {
 	bool CreerOeil(nkentseu::NkIDevice *device, nkentseu::renderer::NkRenderer *rEcran, nkentseu::uint32 largeur,
 				   nkentseu::uint32 hauteur, const char *nom, bool pbr, Oeil &oeil);
 
-	// Dessine la salle dans l'image de l'oeil, avec sa position, son orientation et son champ de vision.
+	// Dessine la salle et les repères de la saisie dans l'image de l'oeil, avec sa position, son orientation et son
+	// champ de vision.
 	void DessinerSalle(Oeil &oeil, nkentseu::NkICommandBuffer *cmd, const nkentseu::xr::NkXrView &vue,
-					   const nkentseu::NkVector<Element> &salle);
+					   const nkentseu::NkVector<Element> &salle, const nkentseu::NkVector<Element> &reperes);
 
 } // namespace piece

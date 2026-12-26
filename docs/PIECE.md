@@ -75,10 +75,14 @@ L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. 
 | Cages des simulateurs | -1325 à -937 | 14 à 555 | largeurs mesurées : 203 et 185, puis 184, 177 et 180 |
 | Fauteuil de l'arche, côté hall | -898 à -848 | 2 à 76 | estimée sur photo |
 | Fauteuil de l'arche, côté simulateurs | -987 à -937 | 302 à 376 | estimée sur photo |
-| Les 12 autres télés : 4 sur les cages du hall, 5 aux simulateurs, 3 dans les petites pièces | | | tailles mesurées, places estimées sur photo |
+| Les 12 autres télés : 4 sur les cages du hall, 5 aux simulateurs dont les 2 écrans de conduite, 3 dans les petites pièces | | | tailles mesurées, places estimées sur photo |
 | Climatiseur du hall, au-dessus de la fenêtre | -22 à 0 | 4 à 96 | taille et place estimées sur photo |
 | Climatiseur des simulateurs | -1325 à -1303 | 460 à 552 | estimée sur photo, vue de loin, la moins sûre |
 | 5 casques VR, au sol dans le couloir, dont 1 dans sa boîte | -857 à -742 | -84 à -44 | estimée sur photo |
+| Tiroir ouvert du comptoir, avec 4 manettes PS5 | -225 à -175 | 53 à 81 | hauteur de 80 mesurée, côté arche observé sur place, centimètres et taille estimés |
+| Télécommande des télés, posée sur le comptoir à 124 | -217 à -213 | 78 à 98 | sur le comptoir, observé sur place, centimètres et taille estimés sur photo |
+| Télécommande des climatiseurs, au mur vert, de 125 à 142 de haut | -84 à -78 | 0 à 2 | taille et place estimées sur 2 photos, avec un support mural simplifié |
+| Places des manettes, 2 par étagère, sous les télés 1 et 2 | -350 à -334 et -536 à -520 | -382 à -358 | estimées sur photo, à droite de la console |
 | Porte scellée au bout du couloir | -1012 à -942 | -100 | largeur mesurée, elle ne s'ouvre pas |
 
 Une position estimée vient d'un calcul sur les photos, avec une télé de 95 et le comptoir de 180 comme règles. Elle est juste à 10 cm près environ. La scène doit l'être à 2 cm : ces positions restent à reprendre au ruban, et le fichier de la salle change sans que le programme change.

@@ -38,6 +38,7 @@
 #include "NKXR/NKXR.h"
 
 #include "interaction/deplacement.h"
+#include "interaction/saisie.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
 
@@ -401,8 +402,12 @@ int nkmain(const NkEntryState &state) {
 	if (!interaction::PositionLibre(obstacles, kDepart))
 		logger.Errorf("[VR42] deplacement : le depart est dans un obstacle, le joueur ne pourra pas bouger\n");
 
+	const NkVector<piece::Element> solides = piece::Solides(salle);
+	interaction::Saisie saisie;
+	int32 remplies = interaction::CompterPlaces(salle, saisie);
+
 	NkWindowConfig cfg;
-	cfg.title = "VR-42 (simulateur NKXR)";
+	cfg.title = "VR-42 (simulateur NKXR) - Echap libere la souris, un clic la reprend";
 	cfg.width = 1600; // assez de pixels par oeil pour qu'un panneau lisible garde une taille raisonnable
 	cfg.height = 800;
 	cfg.centered = true;
@@ -424,6 +429,17 @@ int nkmain(const NkEntryState &state) {
 		logger.Errorf("[VR42] la session XR a ete refusee\n");
 		return 2;
 	}
+
+	// La main droite : où elle est et ce qu'elle montre, et le bouton pour attraper (clic droit dans le simulateur).
+	nkxr::NkXrActionSet actions;
+	const nkxr::NkXrActionHandle viser = actions.CreateAction(
+		{ "viser", nkxr::NkXrActionType::NK_XR_ACTION_POSE, nkxr::NkXrActionUsage::NK_XR_USAGE_AIM_POSE });
+	const nkxr::NkXrActionHandle attraper = actions.CreateAction(
+		{ "attraper", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_GRAB });
+	const nkxr::NkXrActionHandle appuyer = actions.CreateAction( // clic gauche : le bouton d'une télécommande
+		{ "appuyer", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_SELECT });
+	if (!session->AttachActionSet(actions)) logger.Errorf("[VR42] les actions de la main ont ete refusees\n");
+	NkVector<piece::Element> reperes; // ce que la main montre, dessiné par-dessus la salle
 
 	NkDeviceInitInfo devInit{};
 	devInit.surface = fenetre.GetSurfaceDesc();
@@ -503,13 +519,28 @@ int nkmain(const NkEntryState &state) {
 	NkVec3f corps, tetePrecedente;
 	float32 distanceDemandee = 0.f, distanceParcourue = 0.f;
 	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
+	// La tête suit la souris : si le curseur sort de la fenêtre, un clic ouvre une autre application. On l'enferme donc
+	// dans la fenêtre et on le cache. Pas pendant une mesure automatique (--images), qui n'a pas besoin de la souris.
+	bool sourisPrise = false;
+	const auto tenirSouris = [&](bool tenir) {
+		if (imagesMax != 0) return;
+		fenetre.ClipMouseToClient(tenir);
+		// ShowMouse compte les appels : cacher deux fois demanderait de montrer deux fois. On ne l'appelle qu'au changement.
+		if (tenir != sourisPrise) fenetre.ShowMouse(!tenir);
+		sourisPrise = tenir;
+	};
+	tenirSouris(true);
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
 		while (NkEvents().PollEvent(ev)) {
 			if (ev->As<NkWindowCloseEvent>() != nullptr) tourne = false;
-			if (auto *touche = ev->As<NkKeyPressEvent>())
+			if (auto *touche = ev->As<NkKeyPressEvent>()) {
 				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
+				if (touche->GetKey() == NkKey::NK_ESCAPE) tenirSouris(false);
+			}
+			if (ev->As<NkWindowFocusLostEvent>() != nullptr) tenirSouris(false); // Alt+Tab, ou une autre fenêtre devant
+			if (ev->As<NkMouseButtonPressEvent>() != nullptr) tenirSouris(true);
 		}
 		nkxr::NkXrEvent xe;
 		while (session->PollEvent(xe)) {
@@ -518,6 +549,13 @@ int nkmain(const NkEntryState &state) {
 				session->Begin();
 		}
 		if (!tourne) break;
+		// Une fenêtre réduite a une taille de 0. Demander à Vulkan une image de cette taille fait planter le pilote : on
+		// attend sans dessiner.
+		if (fenetre.IsMinimized()) {
+			if (sourisPrise) tenirSouris(false); // Windows n'annonce pas toujours la perte du focus dans ce cas
+			NkChrono::Sleep((int64)20);
+			continue;
+		}
 
 		bool vuesOk = false;
 		nkxr::NkXrFrameState fs;
@@ -559,6 +597,47 @@ int nkmain(const NkEntryState &state) {
 				const NkVec3f decalage = corps - (vues[0].position + vues[1].position) * 0.5f;
 				vues[0].position = vues[0].position + decalage;
 				vues[1].position = vues[1].position + decalage;
+
+				// La main suit le même décalage que les yeux, et la même pose, prédite ou non.
+				nkxr::NkXrPose main;
+				reperes.Clear();
+				if (session->SyncActions() &&
+					session->LocateActionPose(viser, scene, sansPrediction ? maintenant : fs.predictedDisplayTime, main)) {
+					const NkVec3f place = main.position + decalage, direction = main.orientation * NkVec3f(0.f, 0.f, -1.f);
+					interaction::Viser(solides, salle, corps, place, direction, saisie);
+					nkxr::NkXrActionStateBool bouton;
+					const int32 avant = saisie.tenu; // changed et current : l'instant où on appuie, pas tant qu'on tient
+					if (session->GetActionStateBool(attraper, bouton) && bouton.changed && bouton.current) {
+						if (!interaction::Cliquer(salle, saisie))
+							logger.Infof("[VR42] saisie : %s\n", avant < 0 ? "rien a prendre ici" : "pose refusee ici");
+						else if (avant < 0) logger.Infof("[VR42] saisie : %s prise\n", salle[saisie.tenu].nom.CStr());
+						else if (salle[avant].type != "manette") logger.Infof("[VR42] saisie : %s posee\n", salle[avant].nom.CStr());
+						else {
+							const piece::Element &m = salle[avant];
+							const float32 ecart = interaction::EcartPlace(salle, m);
+							logger.Infof("[VR42] saisie : %s posee en (%.3f, %.3f, %.3f), a %.3e m d'une place, %s\n", m.nom.CStr(),
+										 m.centre.x, m.centre.y, m.centre.z, ecart,
+										 ecart <= interaction::kTolerancePose ? "bien posee" : "MAL POSEE");
+						}
+						remplies = interaction::CompterPlaces(salle, saisie);
+					}
+					if (session->GetActionStateBool(appuyer, bouton) && bouton.changed && bouton.current) {
+						const piece::Element *appareil = interaction::Telecommander(salle, saisie);
+						if (appareil != nullptr)
+							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
+					}
+					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
+					// l'objet se poserait, vert s'il est permis, rouge sinon.
+					if (saisie.tenu >= 0) {
+						const NkVec3f t = salle[saisie.tenu].taille;
+						if (saisie.accroche) // debout sur son support : hauteur et longueur échangées
+							reperes.PushBack({ "pose_permise", "repere", saisie.arrivee, { t.x, t.z, t.y } });
+						else
+							reperes.PushBack({ saisie.permis ? "pose_permise" : "pose_refusee", "repere",
+											   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
+					} else if (saisie.vise < 0 && saisie.touche)
+						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
+				}
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -592,7 +671,7 @@ int nkmain(const NkEntryState &state) {
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
 					if (vuesOk) {
-						piece::DessinerSalle(yeux[oeil], rEcran->GetCmd(), vues[oeil], salle);
+						piece::DessinerSalle(yeux[oeil], rEcran->GetCmd(), vues[oeil], salle, reperes);
 						r2d->DrawImage(yeux[oeil].image->GetColorResult(),
 									   { panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h });
 						if (metreVisible) DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
@@ -623,12 +702,20 @@ int nkmain(const NkEntryState &state) {
 		if (imagesMax != 0 && image >= imagesMax) tourne = false;
 	}
 
+	tenirSouris(false); // sinon le curseur pourrait rester enfermé après la fin du programme
+
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
 	logger.Infof("[VR42] deplacement : %.2f m demandes, %.2f m parcourus, arrivee en (%.2f, %.2f, %.2f), place %s\n",
 				 distanceDemandee, distanceParcourue, corps.x, corps.y, corps.z,
 				 interaction::PositionLibre(obstacles, corps) ? "libre" : "INTERDITE");
+	int32 teles = 0, clims = 0;
+	for (usize i = 0; i < salle.Size(); ++i) {
+		if (salle[i].type == "tele_allume") ++teles;
+		if (salle[i].type == "climatiseur_allume") ++clims;
+	}
+	logger.Infof("[VR42] ouverture : %d manettes en place, %d teles et %d climatiseurs en marche\n", remplies, teles, clims);
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
 	AfficherTemps("temps de dessin seul", tempsDessin);
