@@ -88,8 +88,8 @@ Option B : viser avec un rayon, et cliquer une fois pour prendre, une fois pour 
 
 Raison : l'option B marche debout, et une personne qui n'a jamais utilisé l'application n'a qu'un geste à apprendre. Un rectangle montre où la manette va se poser : vert si la place est permise, rouge si elle toucherait un meuble ou une autre manette. Le prix : le geste est plus facile qu'en vrai.
 
-Ce qui peut mentir : un rayon traverse tout si on ne l'arrête pas. Depuis le côté client, on aurait pris une manette à travers la façade du comptoir. La main peut aussi passer de l'autre côté d'un mur, puisque le corps s'arrête à 20 cm. Le programme cherche donc un obstacle entre la tête et la main, puis entre la main et la manette. `TestSaisie` vérifie les deux cas. Une manette est bien posée à moins de 5 cm de sa place : cette tolérance est mon choix, pas une mesure.
+Ce qui peut mentir : un rayon traverse tout si on ne l'arrête pas. Depuis le côté client, on aurait pris une manette à travers la façade du comptoir. La main peut aussi passer de l'autre côté d'un mur, puisque le corps s'arrête à 20 cm. La main recule donc devant l'obstacle, puis le rayon part de là et s'arrête au premier meuble. `TestSaisie` vérifie les deux cas. Une manette est bien posée à moins de 5 cm de sa place : cette tolérance est mon choix, pas une mesure.
 
-La télécommande se prend de la même façon. Un clic gauche allume ou éteint la télé que son rayon touche, à 8 m au plus. Un mur arrête ce rayon.
+Les 2 télécommandes se prennent de la même façon : la noire pour les télés, la blanche pour les climatiseurs. Un clic gauche allume ou éteint l'appareil que le rayon touche, à 8 m au plus. Un mur arrête ce rayon, y compris le mur au-dessus d'une arche. Les 2 écrans devant les sièges de conduite n'y répondent pas, ils ont leur propre télécommande. Je suppose que la blanche commande les 2 climatiseurs.
 
-![À gauche, le tiroir : la manette visée est en jaune, la télécommande est sur le comptoir. À droite, la télé 1 allumée et les 2 places vides en bleu](docs/images/saisie-manettes.png)
+![À gauche, le tiroir : la manette visée est en jaune, la télécommande des télés est sur le comptoir. Au milieu, la télé 1 allumée et les 2 places vides en bleu. À droite, le climatiseur du hall en marche](docs/images/saisie-manettes.png)
