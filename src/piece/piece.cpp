@@ -56,4 +56,30 @@ namespace piece {
 		return true;
 	}
 
+	NkVector<Obstacle> Obstacles(const NkVector<Element> &elements) {
+		// Un joueur debout enjambe ce qui est plus bas que 20 cm et passe sous ce qui commence plus haut que 1.80 m.
+		constexpr float32 kEnjambe = 0.20f, kPasseDessous = 1.80f;
+		constexpr float32 kBarre = 0.07f; // l'épaisseur des barres d'une cage
+		NkVector<Obstacle> obstacles;
+		for (usize i = 0; i < elements.Size(); ++i) {
+			const Element &e = elements[i];
+			if (e.centre.y + e.taille.y * 0.5f < kEnjambe || e.centre.y - e.taille.y * 0.5f > kPasseDessous) continue;
+			// La boîte d'une arche contient le passage : ses montants et son muret, eux, sont des éléments à part.
+			// Les planches inclinées sont au-dessus du muret.
+			if (e.type == "arche" || e.type == "planche") continue;
+			const float32 x0 = e.centre.x - e.taille.x * 0.5f, x1 = e.centre.x + e.taille.x * 0.5f;
+			const float32 z0 = e.centre.z - e.taille.z * 0.5f, z1 = e.centre.z + e.taille.z * 0.5f;
+			if (e.type == "cage") { // vide au milieu, ouverte seulement du côté de z minimal
+				obstacles.PushBack({ x0, x0 + kBarre, z0, z1 });
+				obstacles.PushBack({ x1 - kBarre, x1, z0, z1 });
+				obstacles.PushBack({ x0, x1, z1 - kBarre, z1 });
+			} else if (e.type == "cage_cote") { // ouverte du côté de x maximal et de z maximal, avec un poteau au coin
+				obstacles.PushBack({ x0, x0 + kBarre, z0, z1 });
+				obstacles.PushBack({ x0, x1, z0, z0 + kBarre });
+				obstacles.PushBack({ x1 - kBarre, x1, z1 - kBarre, z1 });
+			} else obstacles.PushBack({ x0, x1, z0, z1 });
+		}
+		return obstacles;
+	}
+
 } // namespace piece
