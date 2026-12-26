@@ -127,5 +127,5 @@ casque casque4 -7.510 0.065 -0.600 0.190 0.130 0.260
 casque casque5 -8.470 0.070 -0.565 0.160 0.100 0.210
 boite boite_casque -8.470 0.060 -0.565 0.200 0.120 0.250
 # Les 2 simulateurs de montagnes russes. Tailles et places estimees sur photo, a 20 cm pres
-manege manege1 -10.555 0.575 4.945 0.950 1.150 0.750
-manege manege2 -12.025 0.575 0.975 0.950 1.150 0.750
+manege_avant manege1 -10.530 0.575 4.950 0.900 1.150 0.900
+manege_arriere manege2 -12.030 0.575 0.970 0.900 1.150 0.900

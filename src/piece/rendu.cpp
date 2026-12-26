@@ -20,17 +20,19 @@ namespace {
 	const NkVec3f kBlanc = { 0.88f, 0.88f, 0.90f }, kNoir = { 0.12f, 0.12f, 0.13f }, kGris = { 0.42f, 0.42f, 0.45f };
 	const NkVec3f kBois = { 0.45f, 0.21f, 0.11f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
 	const NkVec3f kTapis = { 0.05f, 0.30f, 0.16f }, kSol = { 0.20f, 0.20f, 0.22f };
-	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f }, kCoque = { 0.20f, 0.24f, 0.17f };
+	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f }, kCoque = { 0.40f, 0.45f, 0.36f };
 
 	// La lumière reçue par chaque face, peinte dans la couleur du cube. Tous les pavés sont alignés sur les axes :
 	// une face tournée vers le haut reçoit donc la même lumière dans toute la salle.
 	const float32 kLumiere[3][2] = { { 0.72f, 0.80f }, { 0.75f, 1.00f }, { 0.62f, 0.90f } }; // x-, x+, y-, y+, z-, z+
 
-	// Ce qu'il faut pour soumettre un pavé.
+	// Ce qu'il faut pour soumettre un pavé, ou une des deux formes rondes.
 	struct Pinceau {
 		NkRender3D *r3d;
 		NkMeshHandle cube;
 		NkMatInstHandle materiau;
+		NkMeshHandle coque;
+		NkMeshHandle pied;
 	};
 
 	// Un cube d'un mètre centré sur l'origine : 6 faces, 4 sommets et 2 triangles par face.
@@ -61,6 +63,79 @@ namespace {
 		md.bounds = { { -0.5f, -0.5f, -0.5f }, { 0.5f, 0.5f, 0.5f } };
 		md.debugName = "cube_eclaire";
 		return maillages->Create(md);
+	}
+
+	// Un point du profil d'une forme ronde : sa distance à l'axe, sa hauteur, et une clarté de 0 à 1.
+	struct PointProfil {
+		float32 rayon, hauteur, clarte;
+	};
+
+	// Une forme ronde : le profil tourne autour de l'axe vertical, comme sur un tour de potier. Entre deux points du
+	// profil, une bande de 32 rectangles. Un profil qui monte donne une face vue de dehors, un profil qui descend une
+	// face vue de dedans.
+	NkMeshHandle CreerForme(NkMeshSystem *maillages, const NkVector<PointProfil> &profil, const char *nom) {
+		const uint32 kTours = 32;
+		NkVector<NkVertex3D> sommets;
+		NkVector<uint32> indices;
+		for (usize i = 0; i + 1 < profil.Size(); ++i) {
+			const PointProfil bouts[2] = { profil[i], profil[i + 1] };
+			const float32 dr = bouts[1].rayon - bouts[0].rayon, dh = bouts[1].hauteur - bouts[0].hauteur;
+			const float32 l = math::NkSqrt(dr * dr + dh * dh);
+			const uint32 debut = (uint32)sommets.Size();
+			for (uint32 j = 0; j <= kTours; ++j) {
+				const float32 angle = 2.f * math::NK_PI_F * (float32)j / kTours;
+				const float32 c = math::NkCos(angle), s = math::NkSin(angle);
+				const float32 n[3] = { dh / l * c, -dr / l, dh / l * s }; // perpendiculaire à la bande
+				// La lumière des 6 faces du cube, mélangée selon la direction : une face droite reçoit la même que lui.
+				float32 lumiere = 0.f;
+				for (int32 axe = 0; axe < 3; ++axe) lumiere += n[axe] * n[axe] * kLumiere[axe][n[axe] > 0.f ? 1 : 0];
+				for (int32 k = 0; k < 2; ++k) {
+					NkVertex3D v = {};
+					v.pos = { bouts[k].rayon * c, bouts[k].hauteur, bouts[k].rayon * s };
+					v.normal = { n[0], n[1], n[2] };
+					const uint32 gris = (uint32)(lumiere * bouts[k].clarte * 255.f);
+					v.color = 0xFF000000u | (gris << 16) | (gris << 8) | gris;
+					sommets.PushBack(v);
+				}
+			}
+			for (uint32 j = 0; j < kTours; ++j) {
+				const uint32 b = debut + 2 * j, triangles[6] = { b, b + 2, b + 3, b, b + 3, b + 1 };
+				for (int32 k = 0; k < 6; ++k) indices.PushBack(triangles[k]);
+			}
+		}
+		NkMeshDesc md = NkMeshDesc::Simple(renderer::NkVertexLayout::Default3D(), sommets.Data(), (uint32)sommets.Size(),
+										   indices.Data(), (uint32)indices.Size());
+		md.bounds = { { -0.5f, -0.5f, -0.5f }, { 0.5f, 0.5f, 0.5f } };
+		md.debugName = nom;
+		return maillages->Create(md);
+	}
+
+	// La coque du simulateur de montagnes russes : une demi-sphère de rayon 0.5, l'ouverture à la hauteur 0.
+	// Le profil monte dehors (foncé), passe le bord (clair) et redescend dedans (très foncé).
+	NkMeshHandle CreerCoque(NkMeshSystem *maillages) {
+		NkVector<PointProfil> profil;
+		const int32 kPas = 8;
+		for (int32 i = 0; i <= kPas; ++i) {
+			const float32 a = 0.5f * math::NK_PI_F * (float32)i / kPas;
+			profil.PushBack({ 0.5f * math::NkSin(a), -0.5f * math::NkCos(a), 0.45f });
+		}
+		profil.PushBack({ 0.5f, 0.f, 1.f });
+		profil.PushBack({ 0.46f, 0.f, 1.f });
+		for (int32 i = kPas; i >= 0; --i) {
+			const float32 a = 0.5f * math::NK_PI_F * (float32)i / kPas;
+			profil.PushBack({ 0.46f * math::NkSin(a), -0.46f * math::NkCos(a), 0.22f });
+		}
+		return CreerForme(maillages, profil, "coque");
+	}
+
+	// Son pied, de hauteur 1, centré : large au sol, resserré sous la coque.
+	NkMeshHandle CreerPied(NkMeshSystem *maillages) {
+		NkVector<PointProfil> profil;
+		profil.PushBack({ 0.48f, -0.5f, 1.f });
+		profil.PushBack({ 0.50f, -0.35f, 1.f });
+		profil.PushBack({ 0.44f, -0.05f, 1.f });
+		profil.PushBack({ 0.40f, 0.5f, 1.f });
+		return CreerForme(maillages, profil, "pied");
 	}
 
 	// Un pavé plein. rugosite : 0 = miroir, 1 = mat.
@@ -265,18 +340,23 @@ namespace {
 		Partie(p, e, { -0.95f, 0.f, 0.f }, { -0.02f, 0.1f, 1.f }, kBlanc);
 	}
 
-	// Un simulateur de montagnes russes : un pied noir, une coque ronde faite de 3 étages de plus en plus larges,
-	// et l'appui-tête au bout d'un bras incliné, du côté de x maximal. On s'assoit tourné vers x minimal.
-	void Manege(const Pinceau &p, const piece::Element &e) {
-		Partie(p, e, { 0.15f, 0.f, 0.05f }, { 0.85f, 0.1f, 0.95f }, kNoir);
-		Partie(p, e, { 0.25f, 0.1f, 0.18f }, { 0.75f, 0.28f, 0.82f }, kNoir);
-		Partie(p, e, { 0.18f, 0.28f, 0.18f }, { 0.82f, 0.38f, 0.82f }, kCoque);
-		Partie(p, e, { 0.08f, 0.38f, 0.08f }, { 0.92f, 0.48f, 0.92f }, kCoque);
-		Partie(p, e, { 0.f, 0.48f, 0.f }, { 1.f, 0.58f, 1.f }, kCoque);
-		Partie(p, e, { 0.1f, 0.58f, 0.12f }, { 0.9f, 0.59f, 0.88f }, kNoir); // le creux où l'on s'assoit
-		const NkVec3f bas = e.centre - NkVec3f(0.f, e.taille.y * 0.5f, 0.f);
-		PaveIncline(p, bas + NkVec3f(0.36f, 0.84f, 0.f), { 0.10f, 0.45f, 0.30f }, NkMat4f::RotationZ(NkAngle::FromDeg(15.f)), kNoir);
-		PaveIncline(p, bas + NkVec3f(0.27f, 1.08f, 0.f), { 0.16f, 0.12f, 0.28f }, NkMat4f::RotationZ(NkAngle::FromDeg(15.f)), kNoir);
+	// Un simulateur de montagnes russes : un pied rond, et une coque ronde avec un dossier et un appui-tête.
+	// La coque bouge sur son pied : inclinaison > 0, penchée vers l'avant. lacet la fait tourner autour de la verticale.
+	// Sans rotation, l'appui-tête est du côté de x maximal : on s'assoit tourné vers x minimal.
+	void Manege(const Pinceau &p, const piece::Element &e, float32 inclinaison, float32 lacet) {
+		const NkVec3f sol = e.centre - NkVec3f(0.f, e.taille.y * 0.5f, 0.f), centre = sol + NkVec3f(0.f, 0.60f, 0.f);
+		// Le dossier et l'appui-tête sont placés par rapport à la coque, puis tournent avec elle.
+		const NkMat4f rotation = NkMat4f::RotationY(NkAngle::FromDeg(lacet)) * NkMat4f::RotationZ(NkAngle::FromDeg(inclinaison));
+		// Les deux formes rondes se dessinent comme un pavé, avec un autre maillage à la place du cube.
+		Pinceau rond = p;
+		rond.cube = p.pied;
+		PaveIncline(rond, sol + NkVec3f(0.f, 0.17f, 0.f), { 0.82f, 0.34f, 0.82f }, NkMat4f::Identity(), kNoir);
+		rond.cube = p.coque;
+		PaveIncline(rond, centre, { e.taille.x, 0.80f, e.taille.z }, rotation, kCoque);
+		PaveIncline(p, centre + rotation.TransformVector({ 0.19f, -0.06f, 0.f }), { 0.06f, 0.48f, 0.36f },
+					rotation * NkMat4f::RotationZ(NkAngle::FromDeg(-56.f)), kNoir);
+		PaveIncline(p, centre + rotation.TransformVector({ 0.37f, 0.14f, 0.f }), { 0.05f, 0.46f, 0.10f }, rotation, kNoir);
+		PaveIncline(p, centre + rotation.TransformVector({ 0.33f, 0.38f, 0.f }), { 0.20f, 0.10f, 0.28f }, rotation, kNoir);
 	}
 
 	NkVec3f CouleurMur(const NkString &nom) {
@@ -292,7 +372,8 @@ namespace {
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
 		else if (e.type == "climatiseur") Climatiseur(p, e);
-		else if (e.type == "manege") Manege(p, e);
+		else if (e.type == "manege_avant") Manege(p, e, 24.f, 0.f);
+		else if (e.type == "manege_arriere") Manege(p, e, -50.f, -35.f);
 		else if (e.type == "casque") Casque(p, e);
 		else if (e.type == "boite") Boite(p, e);
 		else if (e.type == "tablette") Pave(p, e.centre, e.taille, kNoir, 0.6f);
@@ -348,6 +429,8 @@ namespace piece {
 		oeil.moteur->SetFinalColorTarget(rEcran->GetTextures()->GetRHIHandle(oeil.image->GetColorResult()));
 		oeil.moteur->SetRenderSizeOverride(largeur, hauteur);
 		oeil.cube = CreerCube(oeil.moteur->GetMeshSystem());
+		oeil.coque = CreerCoque(oeil.moteur->GetMeshSystem());
+		oeil.pied = CreerPied(oeil.moteur->GetMeshSystem());
 		if (!pbr) {
 			NkMaterialSystem *materiaux = oeil.moteur->GetMaterials();
 			oeil.materiau = materiaux->CreateInstance(materiaux->DefaultUnlit())->GetHandle();
@@ -384,7 +467,7 @@ namespace piece {
 		r3d->SetIBLStrength(0.3f);
 
 		r3d->BeginScene(scene);
-		const Pinceau p = { r3d, oeil.cube, oeil.materiau };
+		const Pinceau p = { r3d, oeil.cube, oeil.materiau, oeil.coque, oeil.pied };
 		Pave(p, { -6.62f, -0.01f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kSol, 0.25f);
 		Pave(p, { -6.62f, 2.51f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kBlanc, 0.9f);
 		for (usize i = 0; i < salle.Size(); ++i) Dessiner(p, salle[i]);
