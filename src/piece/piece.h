@@ -22,6 +22,11 @@ namespace piece {
 		nkentseu::float32 releve; // en mètres, lu au ruban
 	};
 
+	// Ce qui arrête un joueur : une boîte vue de dessus, donc un rectangle au sol, en mètres.
+	struct Obstacle {
+		nkentseu::float32 x0, x1, z0, z1;
+	};
+
 	// Lit l'inventaire. Faux si le fichier est absent, ou si une ligne n'est ni un commentaire ni un élément.
 	bool Charger(const char *chemin, nkentseu::NkVector<Element> &elements);
 
@@ -32,5 +37,8 @@ namespace piece {
 	// debut et fin sont les deux bouts du ruban. Faux si un des deux éléments manque.
 	bool Mesurer(const nkentseu::NkVector<Element> &elements, const Cote &cote, nkentseu::math::NkVec3f &debut,
 				 nkentseu::math::NkVec3f &fin);
+
+	// Les obstacles de la salle : les murs, les portes fermées, les meubles, les fauteuils, les barres des cages.
+	nkentseu::NkVector<Obstacle> Obstacles(const nkentseu::NkVector<Element> &elements);
 
 } // namespace piece

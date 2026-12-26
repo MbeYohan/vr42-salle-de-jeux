@@ -37,6 +37,7 @@
 #include "NKAudio/NkAudio.h"
 #include "NKXR/NKXR.h"
 
+#include "interaction/deplacement.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
 
@@ -112,7 +113,7 @@ namespace {
 	}
 
 	// Où l'on se tient au départ : dans la porte d'entrée, face à la salle PlayStation. Le simulateur place la
-	// tête en (0, 1.7, 0) : on ajoute ce décalage à la position des yeux.
+	// tête en (0, 1.7, 0) : on ajoute ce décalage à sa première position.
 	const NkVec3f kDepart = { -4.27f, 0.f, 2.9f };
 
 	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
@@ -395,6 +396,10 @@ int nkmain(const NkEntryState &state) {
 	if (!piece::Charger("data/salle.txt", salle)) return 6;
 	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
 	VerifierCotes(salle);
+	const NkVector<piece::Obstacle> obstacles = piece::Obstacles(salle);
+	logger.Infof("[VR42] deplacement : %llu obstacles\n", (unsigned long long)obstacles.Size());
+	if (!interaction::PositionLibre(obstacles, kDepart))
+		logger.Errorf("[VR42] deplacement : le depart est dans un obstacle, le joueur ne pourra pas bouger\n");
 
 	NkWindowConfig cfg;
 	cfg.title = "VR-42 (simulateur NKXR)";
@@ -493,6 +498,10 @@ int nkmain(const NkEntryState &state) {
 	TaillePanneau taillePanneau{};
 	bool panneauPret = false;
 	usize prochaine = 0; // la plus ancienne prédiction pas encore jugée
+	// Le simulateur avance la tête sans connaître la salle. corps est la place du joueur dans la salle : il reprend
+	// chaque pas de la tête, sauf ce qu'un obstacle refuse.
+	NkVec3f corps, tetePrecedente;
+	float32 distanceDemandee = 0.f, distanceParcourue = 0.f;
 	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
@@ -533,10 +542,23 @@ int nkmain(const NkEntryState &state) {
 				}
 				enAttente.PushBack({ fs.predictedDisplayTime, vuesPredites[0].orientation, vuesMaintenant[0].orientation });
 				avance.PushBack((float64)(fs.predictedDisplayTime - maintenant) * 1e-6);
-				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil) {
-					vues[oeil] = sansPrediction ? vuesMaintenant[oeil] : vuesPredites[oeil];
-					vues[oeil].position = vues[oeil].position + kDepart;
+				// Le pas vient de la pose de maintenant. La position prédite est 3.5 cm devant quand on marche (2.5 m/s
+				// pendant 13.9 ms) : elle reculerait d'un coup à l'arrêt. La rotation, elle, reste prédite.
+				const NkVec3f tete = (vuesMaintenant[0].position + vuesMaintenant[1].position) * 0.5f;
+				if (vuesLocalisees == 0) corps = tete + kDepart;
+				else {
+					const NkVec3f avant = corps, pas = tete - tetePrecedente;
+					corps = interaction::Avancer(obstacles, corps, pas);
+					distanceDemandee += pas.Len();
+					distanceParcourue += avant.Distance(corps);
 				}
+				tetePrecedente = tete;
+				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil)
+					vues[oeil] = sansPrediction ? vuesMaintenant[oeil] : vuesPredites[oeil];
+				// Chaque oeil garde sa place par rapport au milieu des deux, et ce milieu est posé sur le corps.
+				const NkVec3f decalage = corps - (vues[0].position + vues[1].position) * 0.5f;
+				vues[0].position = vues[0].position + decalage;
+				vues[1].position = vues[1].position + decalage;
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -604,6 +626,9 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
+	logger.Infof("[VR42] deplacement : %.2f m demandes, %.2f m parcourus, arrivee en (%.2f, %.2f, %.2f), place %s\n",
+				 distanceDemandee, distanceParcourue, corps.x, corps.y, corps.z,
+				 interaction::PositionLibre(obstacles, corps) ? "libre" : "INTERDITE");
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
 	AfficherTemps("temps de dessin seul", tempsDessin);
