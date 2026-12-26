@@ -60,8 +60,8 @@ L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. 
 |---|---|---|---|
 | Comptoir, bout côté arche | -234 à -54 | 20 à 104 | x mesuré, z estimé sur photo |
 | Comptoir, bout côté fenêtre, plus court | -54 | 49 à 104 | estimée sur photo, l'entrée passe derrière |
-| Simulateur de montagnes russes, près de l'arche | -1103 à -1008 | 457 à 532 | taille et place estimées sur photo, à 20 cm près |
-| Simulateur de montagnes russes, dernière cage | -1250 à -1155 | 60 à 135 | taille et place estimées sur photo, à 20 cm près |
+| Simulateur de montagnes russes, près de l'arche | -1098 à -1008 | 450 à 540 | taille et place estimées sur photo, à 20 cm près |
+| Simulateur de montagnes russes, dernière cage | -1248 à -1158 | 52 à 142 | taille et place estimées sur photo, à 20 cm près |
 | Salle PlayStation | -672 à -217 | -385 à 0 | déduite : 277 - 60 = 217, puis 217 + 455 = 672 |
 | Fauteuils du poste 1 | -447 à -297 | -295 à -245 | x mesuré, z estimé |
 | Fauteuils du poste 2 | -602 à -452 | -295 à -245 | x mesuré, z estimé |
@@ -93,7 +93,7 @@ J'ai placé la caméra du simulateur à l'endroit de mes photos, avec le même c
 
 ![Deux photos de la salle et la scène vue du même endroit](images/photo-et-scene.jpg)
 
-Le programme lit la salle dans data/salle.txt et dessine chaque meuble avec quelques pavés. Les couleurs sont choisies à l'œil sur les photos. La touche M montre un mètre virtuel, en jaune : il est tendu entre deux éléments et affiche sa longueur. La hauteur de la deuxième porte du hall n'est pas mesurée, je l'ai mise à 215 comme la porte principale. Au démarrage, il compare 6 cotes au ruban. Journal du 26 décembre 2026, Acer Nitro AN515-57 :
+Le programme lit la salle dans data/salle.txt et dessine chaque meuble avec quelques pavés. Seuls les simulateurs de montagnes russes sont ronds : un profil tourne autour d'un axe, comme sur un tour de potier. Les couleurs sont choisies à l'œil sur les photos. La touche M montre un mètre virtuel, en jaune : il est tendu entre deux éléments et affiche sa longueur. La hauteur de la deuxième porte du hall n'est pas mesurée, je l'ai mise à 215 comme la porte principale. Au démarrage, il compare 6 cotes au ruban. Journal du 26 décembre 2026, Acer Nitro AN515-57 :
 
 ```
 [VR42] metre : comptoir - mur_fenetre : ruban 0.540 m, scene 0.540 m, ecart 5.960e-08 m, juste a 2 cm
