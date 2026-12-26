@@ -71,7 +71,7 @@ namespace piece {
 			// Les planches inclinées sont au-dessus du muret.
 			if (e.type == "arche" || e.type == "planche") continue;
 			// Un objet bouge, et sa place n'est qu'un repère.
-			if (EstObjet(e) || e.type == "place") continue;
+			if (EstObjet(e) || e.type == "place" || e.type == "support") continue;
 			const float32 x0 = e.centre.x - e.taille.x * 0.5f, x1 = e.centre.x + e.taille.x * 0.5f;
 			const float32 z0 = e.centre.z - e.taille.z * 0.5f, z1 = e.centre.z + e.taille.z * 0.5f;
 			if (e.type == "cage") { // vide au milieu, ouverte seulement du côté de z minimal
@@ -139,7 +139,7 @@ namespace piece {
 			const Element &e = elements[i];
 			// La boîte d'une cage est surtout du vide. Un objet bouge : la saisie le traite à part.
 			if (e.type == "planche" || e.type == "cage" || e.type == "cage_cote") continue;
-			if (EstObjet(e) || e.type == "place") continue;
+			if (EstObjet(e) || e.type == "place" || e.type == "support") continue;
 			if (!Morceaux(e, solides)) solides.PushBack(e);
 		}
 		return solides;

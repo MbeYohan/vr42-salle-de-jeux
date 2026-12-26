@@ -9,13 +9,15 @@ namespace interaction {
 	struct Saisie {
 		nkentseu::int32 vise = -1; // l'objet que la main vide montre
 		nkentseu::int32 tenu = -1; // l'objet dans la main
+		nkentseu::int32 appareil = -1; // la télé ou le climatiseur que la télécommande tenue montre
 		nkentseu::math::NkVec3f arrivee; // où l'objet tenu se poserait, ou le point que la main vide montre
 		bool permis = false;			 // vrai si l'objet tenu peut se poser là
+		bool accroche = false;			 // vrai si l'objet tenu irait sur son support mural
 		bool touche = false;			 // vrai si le rayon rencontre quelque chose : sinon, pas de pointeur
 	};
 
 	// À chaque image : un rayon part de la main, tout droit, sur 1.5 m au plus. Main vide, il cherche un objet.
-	// Main pleine, il cherche où la poser, et l'objet suit la main.
+	// Main pleine, il cherche où le poser, et l'objet suit la main. Une télécommande tenue cherche aussi son appareil.
 	void Viser(const nkentseu::NkVector<piece::Element> &solides, nkentseu::NkVector<piece::Element> &salle,
 			   const nkentseu::math::NkVec3f &tete, const nkentseu::math::NkVec3f &main,
 			   const nkentseu::math::NkVec3f &direction, Saisie &saisie);
@@ -23,12 +25,8 @@ namespace interaction {
 	// Au clic : prend l'objet visé, ou pose celui qui est tenu. Faux si rien ne s'est passé.
 	bool Cliquer(nkentseu::NkVector<piece::Element> &salle, Saisie &saisie);
 
-	// Allume ou éteint l'appareil que la télécommande montre, à 8 m au plus. Chacune a les siens : les télés ou les
-	// climatiseurs. Rend l'appareil, ou nullptr s'il n'y en a pas au bout du rayon ou si la main ne tient pas de
-	// télécommande.
-	const piece::Element *Telecommander(const nkentseu::NkVector<piece::Element> &solides, nkentseu::NkVector<piece::Element> &salle,
-										const nkentseu::math::NkVec3f &tete, const nkentseu::math::NkVec3f &main,
-										const nkentseu::math::NkVec3f &direction, const Saisie &saisie);
+	// Allume ou éteint l'appareil visé, celui qui est dessiné en jaune. Le rend, ou nullptr s'il n'y en a pas.
+	const piece::Element *Telecommander(nkentseu::NkVector<piece::Element> &salle, const Saisie &saisie);
 
 	// L'écart entre une manette et la place la plus proche, en mètres.
 	nkentseu::float32 EcartPlace(const nkentseu::NkVector<piece::Element> &salle, const piece::Element &manette);

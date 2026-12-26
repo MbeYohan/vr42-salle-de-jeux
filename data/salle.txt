@@ -140,6 +140,8 @@ manette manette4 -2.100 0.833 0.735 0.160 0.066 0.106
 # La telecommande des teles, posee sur le comptoir, et celle des climatiseurs, accrochee au mur vert. Tailles et places estimees sur photo
 telecommande telecommande_tele -2.152 1.250 0.880 0.044 0.020 0.200
 telecommande telecommande_clim -0.810 1.335 0.013 0.050 0.170 0.025
+# Le support mural de la telecommande des climatiseurs : la boite est la place qu'elle y occupe
+support support_clim -0.810 1.335 0.013 0.050 0.170 0.025
 # La place de chaque manette sur les etageres des teles 1 et 2, a droite de la console, relevee sur photo
 place place_tele1_fond -3.420 0.432 -3.770 0.160 0.004 0.106
 place place_tele1_devant -3.420 0.432 -3.630 0.160 0.004 0.106

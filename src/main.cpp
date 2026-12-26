@@ -622,7 +622,7 @@ int nkmain(const NkEntryState &state) {
 						remplies = interaction::CompterPlaces(salle, saisie);
 					}
 					if (session->GetActionStateBool(appuyer, bouton) && bouton.changed && bouton.current) {
-						const piece::Element *appareil = interaction::Telecommander(solides, salle, corps, place, direction, saisie);
+						const piece::Element *appareil = interaction::Telecommander(salle, saisie);
 						if (appareil != nullptr)
 							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
 					}
@@ -630,8 +630,11 @@ int nkmain(const NkEntryState &state) {
 					// l'objet se poserait, vert s'il est permis, rouge sinon.
 					if (saisie.tenu >= 0) {
 						const NkVec3f t = salle[saisie.tenu].taille;
-						reperes.PushBack({ saisie.permis ? "pose_permise" : "pose_refusee", "repere",
-										   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
+						if (saisie.accroche) // debout sur son support : hauteur et longueur échangées
+							reperes.PushBack({ "pose_permise", "repere", saisie.arrivee, { t.x, t.z, t.y } });
+						else
+							reperes.PushBack({ saisie.permis ? "pose_permise" : "pose_refusee", "repere",
+											   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
 					} else if (saisie.vise < 0 && saisie.touche)
 						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
 				}

@@ -229,6 +229,13 @@ namespace {
 		morceau({ 0.025f, 0.026f, 0.006f }, { 0.018f, 0.014f, 0.018f }, kNoir);
 	}
 
+	// Le support mural d'une télécommande : un dos contre le mur et une poche en bas, bleus tant qu'il est vide.
+	void Support(const Pinceau &p, const piece::Element &e) {
+		const NkVec3f teinte = e.type == "support_vide" ? kRepere : kGris;
+		Partie(p, e, { -0.15f, -0.05f, 0.f }, { 1.15f, 0.8f, 0.1f }, teinte);
+		Partie(p, e, { -0.15f, -0.05f, 0.1f }, { 1.15f, 0.3f, 1.3f }, teinte);
+	}
+
 	// Une télécommande : le corps, le bouton rouge au bout qui vise (z minimal) et le rond au milieu. Celle des
 	// climatiseurs est blanche, et debout contre le mur tant que personne ne l'a prise.
 	void Telecommande(const Pinceau &p, const piece::Element &e) {
@@ -335,7 +342,7 @@ namespace {
 
 	// Un climatiseur : un corps blanc et, dessous, la grille par où l'air sort, noire à l'arrêt, bleue en marche.
 	void Climatiseur(const Pinceau &p, const piece::Element &e) {
-		Partie(p, e, { 0.f, 0.12f, 0.f }, { 1.f, 1.f, 1.f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.f, 0.12f, 0.f }, { 1.f, 1.f, 1.f }, e.vise ? kVise : kBlanc, 0.4f);
 		Partie(p, e, { 0.1f, 0.f, 0.04f }, { 0.9f, 0.12f, 0.96f }, piece::EstAllume(e) ? kEcranAllume : kNoir);
 	}
 
@@ -407,12 +414,17 @@ namespace {
 			Pave(p, e.centre, e.taille, kNoir, 0.3f);
 			// L'écran, un peu plus petit que le cadre et 2 mm devant lui.
 			const bool lelongX = e.taille.x > e.taille.z;
+			// Visée par la télécommande : un cadre jaune qui dépasse de 5 cm, pour se voir de loin.
+			if (e.vise)
+				Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x + 0.1f, e.taille.y + 0.1f, e.taille.z - 0.01f)
+										  : NkVec3f(e.taille.x - 0.01f, e.taille.y + 0.1f, e.taille.z + 0.1f), kVise);
 			Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x - 0.03f, e.taille.y - 0.03f, e.taille.z + 0.004f)
 									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f),
 				 piece::EstAllume(e) ? kEcranAllume : kEcran, 0.15f);
 		} else if (e.type == "etagere" || e.type == "tiroir" || e.nom == "comptoir") Creux(p, e);
 		else if (e.type == "manette") Manette(p, e);
 		else if (e.type == "telecommande") Telecommande(p, e);
+		else if (e.type == "support" || e.type == "support_vide") Support(p, e);
 		else if (e.type == "place" || e.type == "pointeur") Pave(p, e.centre, e.taille, kRepere);
 		else if (e.type == "place_remplie" || e.type == "pose_permise") Pave(p, e.centre, e.taille, kPermis);
 		else if (e.type == "pose_refusee") Pave(p, e.centre, e.taille, kRefuse);

@@ -10,6 +10,8 @@ namespace interaction {
 		constexpr float32 kPortee = 1.5f; // debout, il faut environ 1.05 m pour atteindre une étagère à 43 cm du sol
 		constexpr float32 kAide = 0.03f;  // un petit objet se vise à 3 cm près
 		constexpr float32 kPorteeTele = 8.f; // de la porte d'entrée à la télé 1, il y a 7 m
+		constexpr float32 kCone = 0.966f;	 // cosinus de 15 degrés : une télécommande n'a pas besoin de viser juste
+		constexpr float32 kPresSupport = 0.25f; // viser à moins de 25 cm du support suffit pour y accrocher
 
 		// Où le rayon entre dans une boîte agrandie de marge : t est la distance, axe la face touchée (0 = x, 1 = y,
 		// 2 = z). Sur chaque axe, le rayon est entre les deux faces pendant un intervalle ; il est dans la boîte
@@ -67,14 +69,58 @@ namespace interaction {
 			return tete + bras * ((t > 0.02f ? t - 0.02f : 0.f) / longueur);
 		}
 		float32 Dessus(const Element &e) { return e.centre.y + e.taille.y * 0.5f; }
+
+		// Couche un objet debout, ou le redresse : sa hauteur et sa longueur s'échangent.
+		void Basculer(Element &objet) {
+			const float32 hauteur = objet.taille.y;
+			objet.taille.y = objet.taille.z;
+			objet.taille.z = hauteur;
+		}
+
+		// Chaque télécommande n'agit que sur un type d'appareil. Les écrans de conduite, de type ecran, n'obéissent à aucune.
+		NkString TypeCommande(const Element &telecommande) { return telecommande.nom == "telecommande_clim" ? "climatiseur" : "tele"; }
+
+		// L'appareil que la télécommande montre, ou -1 : celui qui est au bout de la direction, sinon le plus proche d'elle, à
+		// 15 degrés au plus. L'angle part de la tête, pas de la main : la main est 31 cm à côté du regard, et l'appareil
+		// au milieu de l'image n'était presque jamais au bout de son rayon. Le centre de l'appareil doit être visible.
+		int32 ChercherAppareil(const NkVector<Element> &solides, const NkVector<Element> &salle, const NkVec3f &tete,
+							   const NkVec3f &direction, const Element &telecommande) {
+			const NkString eteint = TypeCommande(telecommande), allume = eteint + "_allume";
+			float32 t, meilleur = kCone;
+			int32 axe, trouve = -1;
+			const int32 touche = PremierSolide(solides, tete, direction, kPorteeTele, t, axe);
+			for (usize i = 0; i < salle.Size(); ++i) {
+				if (salle[i].type != eteint && salle[i].type != allume) continue;
+				if (touche >= 0 && solides[touche].nom == salle[i].nom) return (int32)i;
+				const NkVec3f vers = salle[i].centre - tete;
+				const float32 distance = vers.Len();
+				// Entre deux directions de longueur 1, le produit scalaire est le cosinus de l'angle : 1 quand elles sont égales.
+				const float32 cosinus = direction.Dot(vers) / distance;
+				if (distance > kPorteeTele || cosinus < meilleur) continue;
+				const int32 devant = PremierSolide(solides, tete, vers * (1.f / distance), kPorteeTele, t, axe);
+				if (devant < 0 || solides[devant].nom != salle[i].nom) continue;
+				meilleur = cosinus;
+				trouve = (int32)i;
+			}
+			return trouve;
+		}
+
+		// Le support mural de l'objet, ou -1. Seule la télécommande des climatiseurs en a un.
+		int32 ChercherSupport(const NkVector<Element> &salle, const Element &objet) {
+			if (objet.nom != "telecommande_clim") return -1;
+			for (usize i = 0; i < salle.Size(); ++i)
+				if (salle[i].nom == "support_clim") return (int32)i;
+			return -1;
+		}
 	}
 
 	void Viser(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &bout,
 			   const NkVec3f &direction, Saisie &saisie) {
 		const NkVec3f main = ReculerMain(solides, tete, bout);
 		if (saisie.vise >= 0) salle[saisie.vise].vise = false;
-		saisie.vise = -1;
-		saisie.touche = false;
+		if (saisie.appareil >= 0) salle[saisie.appareil].vise = false;
+		saisie.vise = saisie.appareil = -1;
+		saisie.touche = saisie.accroche = false;
 		saisie.permis = false;
 		if (saisie.tenu >= 0) {
 			salle[saisie.tenu].centre = main;
@@ -101,6 +147,17 @@ namespace interaction {
 			return;
 		}
 
+		if (salle[saisie.tenu].type == "telecommande") {
+			saisie.appareil = ChercherAppareil(solides, salle, tete, direction, salle[saisie.tenu]);
+			if (saisie.appareil >= 0) salle[saisie.appareil].vise = true;
+		}
+		const int32 support = ChercherSupport(salle, salle[saisie.tenu]);
+		if (support >= 0 && saisie.touche && saisie.arrivee.Distance(salle[support].centre) < kPresSupport) {
+			saisie.arrivee = salle[support].centre;
+			saisie.accroche = saisie.permis = true;
+			return;
+		}
+
 		// Contre une face verticale, l'objet recule de sa demi-taille : il se pose devant, pas dedans.
 		Element pose = salle[saisie.tenu];
 		pose.centre = saisie.arrivee;
@@ -108,13 +165,13 @@ namespace interaction {
 		if (axe == 2) pose.centre.z -= (direction.z > 0.f ? 1.f : -1.f) * pose.taille.z * 0.5f;
 		// Puis il descend sur ce qui se trouve dessous : le dessus le plus haut parmi ceux qui sont plus bas que lui.
 		const float32 depart = pose.centre.y + 0.01f;
-		float32 support = -1.f;
+		float32 appui = -1.f;
 		for (usize i = 0; i < solides.Size(); ++i)
-			if (RecouvreAuSol(pose, solides[i]) && Dessus(solides[i]) <= depart && Dessus(solides[i]) > support) support = Dessus(solides[i]);
-		pose.centre.y = support + pose.taille.y * 0.5f;
+			if (RecouvreAuSol(pose, solides[i]) && Dessus(solides[i]) <= depart && Dessus(solides[i]) > appui) appui = Dessus(solides[i]);
+		pose.centre.y = appui + pose.taille.y * 0.5f;
 		saisie.arrivee = pose.centre;
 		// La place est refusée si l'objet y traverserait un meuble, un mur ou un autre objet.
-		saisie.permis = support >= 0.f;
+		saisie.permis = appui >= 0.f;
 		for (usize i = 0; i < solides.Size(); ++i)
 			if (Recouvre(pose, solides[i])) saisie.permis = false;
 		for (usize i = 0; i < salle.Size(); ++i)
@@ -127,37 +184,31 @@ namespace interaction {
 			saisie.tenu = saisie.vise;
 			Element &objet = salle[saisie.tenu];
 			objet.vise = false;
-			// Un objet accroché debout contre un mur se couche dans la main : sa hauteur devient sa longueur.
-			if (objet.taille.y > objet.taille.z) {
-				const float32 hauteur = objet.taille.y;
-				objet.taille.y = objet.taille.z;
-				objet.taille.z = hauteur;
-			}
+			// Un objet accroché debout contre un mur se couche dans la main.
+			if (objet.taille.y > objet.taille.z) Basculer(objet);
+			const int32 support = ChercherSupport(salle, objet);
+			if (support >= 0) salle[support].type = "support_vide";
 			return true;
 		}
 		if (!saisie.permis) return false;
 		salle[saisie.tenu].centre = saisie.arrivee;
 		salle[saisie.tenu].lacet = 0.f;
+		if (saisie.accroche) { // il se redresse contre le mur
+			Basculer(salle[saisie.tenu]);
+			salle[ChercherSupport(salle, salle[saisie.tenu])].type = "support";
+		}
+		if (saisie.appareil >= 0) salle[saisie.appareil].vise = false;
+		saisie.appareil = -1;
 		saisie.tenu = -1;
 		return true;
 	}
 
-	const Element *Telecommander(const NkVector<Element> &solides, NkVector<Element> &salle, const NkVec3f &tete, const NkVec3f &bout,
-								 const NkVec3f &direction, const Saisie &saisie) {
-		if (saisie.tenu < 0 || salle[saisie.tenu].type != "telecommande") return nullptr;
-		// Chaque télécommande n'agit que sur un type d'appareil. Les écrans de conduite, de type ecran, n'obéissent à aucune.
-		const NkString eteint = salle[saisie.tenu].nom == "telecommande_clim" ? "climatiseur" : "tele", allume = eteint + "_allume";
-		float32 t;
-		int32 axe;
-		const int32 premier = PremierSolide(solides, ReculerMain(solides, tete, bout), direction, kPorteeTele, t, axe);
-		if (premier < 0) return nullptr;
-		for (usize i = 0; i < salle.Size(); ++i) {
-			if (salle[i].nom != solides[premier].nom) continue;
-			if (salle[i].type != eteint && salle[i].type != allume) return nullptr;
-			salle[i].type = salle[i].type == eteint ? allume : eteint;
-			return &salle[i];
-		}
-		return nullptr;
+	const Element *Telecommander(NkVector<Element> &salle, const Saisie &saisie) {
+		if (saisie.tenu < 0 || saisie.appareil < 0) return nullptr;
+		Element &appareil = salle[saisie.appareil];
+		const NkString eteint = TypeCommande(salle[saisie.tenu]);
+		appareil.type = appareil.type == eteint ? eteint + "_allume" : eteint;
+		return &appareil;
 	}
 
 	float32 EcartPlace(const NkVector<Element> &salle, const Element &manette) {

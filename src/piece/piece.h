@@ -14,7 +14,7 @@ namespace piece {
 		nkentseu::math::NkVec3f centre;
 		nkentseu::math::NkVec3f taille; // largeur (x), hauteur (y), profondeur (z)
 		nkentseu::float32 lacet = 0.f; // angle autour de la verticale, en radians : seulement pour un objet tenu
-		bool vise = false;			   // vrai si la main montre cet objet : il est dessiné en jaune
+		bool vise = false;			   // vrai si la main montre cet objet ou cet appareil : il est dessiné en jaune
 	};
 
 	// Une cote du relevé que la scène doit respecter : l'écart entre deux éléments, le long de x ou de z.
