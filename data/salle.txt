@@ -31,7 +31,9 @@ montant montant_simu_1 -9.175 1.250 0.300 0.390 2.500 0.600
 montant montant_simu_2 -9.175 1.250 3.250 0.390 2.500 0.600
 arche arche_simu -9.175 1.875 1.775 0.390 1.250 2.350
 # Comptoir : z estime, 0.20 derriere lui d'apres une photo
-meuble comptoir -1.440 0.620 0.620 1.800 1.240 0.840
+# Il est en U : profond de 0.84 cote arche, d'environ 0.55 cote fenetre. C'est par la qu'on entre
+meuble comptoir -1.440 0.620 0.765 1.800 1.240 0.550
+meuble comptoir_bout -2.315 0.620 0.345 0.050 1.240 0.290
 # Cages du hall : 1.50 et 0.20 mesures a gauche de la porte, le reste sur photo. Elles touchent le mur de l'arche
 cage cage1 -0.800 1.125 2.950 1.600 2.250 1.200
 cage cage2 -2.350 1.125 2.950 1.500 2.250 1.200
@@ -124,3 +126,6 @@ casque casque3 -7.710 0.065 -0.670 0.190 0.130 0.260
 casque casque4 -7.510 0.065 -0.600 0.190 0.130 0.260
 casque casque5 -8.470 0.070 -0.565 0.160 0.100 0.210
 boite boite_casque -8.470 0.060 -0.565 0.200 0.120 0.250
+# Les 2 simulateurs de montagnes russes. Tailles et places estimees sur photo, a 20 cm pres
+manege manege1 -10.555 0.575 4.945 0.950 1.150 0.750
+manege manege2 -12.025 0.575 0.975 0.950 1.150 0.750

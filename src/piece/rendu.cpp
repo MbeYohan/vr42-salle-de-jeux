@@ -20,7 +20,7 @@ namespace {
 	const NkVec3f kBlanc = { 0.88f, 0.88f, 0.90f }, kNoir = { 0.12f, 0.12f, 0.13f }, kGris = { 0.42f, 0.42f, 0.45f };
 	const NkVec3f kBois = { 0.45f, 0.21f, 0.11f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
 	const NkVec3f kTapis = { 0.05f, 0.30f, 0.16f }, kSol = { 0.20f, 0.20f, 0.22f };
-	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f };
+	const NkVec3f kCarton = { 0.55f, 0.40f, 0.26f }, kCoque = { 0.20f, 0.24f, 0.17f };
 
 	// La lumière reçue par chaque face, peinte dans la couleur du cube. Tous les pavés sont alignés sur les axes :
 	// une face tournée vers le haut reçoit donc la même lumière dans toute la salle.
@@ -127,13 +127,15 @@ namespace {
 	}
 
 	// Le comptoir : la façade vers le hall (z maximal), deux côtés, une tablette en haut, un plan de travail à 80 cm.
+	// L'arrière est ouvert. Le long bout côté arche (comptoir_bout) est un élément à part, pour laisser le passage
+	// côté fenêtre.
 	void Comptoir(const Pinceau &p, const piece::Element &e) {
 		const float32 plan = 0.80f / e.taille.y;
-		Partie(p, e, { 0.f, 0.f, 0.95f }, { 1.f, 1.f, 1.f }, kBlanc, 0.4f);
-		Partie(p, e, { 0.f, 0.f, 0.f }, { 0.025f, 1.f, 0.95f }, kBlanc, 0.4f);
-		Partie(p, e, { 0.975f, 0.f, 0.f }, { 1.f, 1.f, 0.95f }, kBlanc, 0.4f);
-		Partie(p, e, { 0.025f, 0.97f, 0.65f }, { 0.975f, 1.f, 0.95f }, kBlanc, 0.4f);
-		Partie(p, e, { 0.025f, plan - 0.03f, 0.35f }, { 0.975f, plan, 0.95f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.f, 0.f, 0.92f }, { 1.f, 1.f, 1.f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.f, 0.f, 0.f }, { 0.025f, 1.f, 0.92f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.975f, 0.f, 0.f }, { 1.f, 1.f, 0.92f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.025f, 0.97f, 0.5f }, { 0.975f, 1.f, 0.92f }, kBlanc, 0.4f);
+		Partie(p, e, { 0.025f, plan - 0.03f, 0.1f }, { 0.975f, plan, 0.92f }, kBlanc, 0.4f);
 	}
 
 	// Une étagère et sa console, posée vers le bout gauche quand on regarde la télé : une PS5 debout
@@ -263,6 +265,20 @@ namespace {
 		Partie(p, e, { -0.95f, 0.f, 0.f }, { -0.02f, 0.1f, 1.f }, kBlanc);
 	}
 
+	// Un simulateur de montagnes russes : un pied noir, une coque ronde faite de 3 étages de plus en plus larges,
+	// et l'appui-tête au bout d'un bras incliné, du côté de x maximal. On s'assoit tourné vers x minimal.
+	void Manege(const Pinceau &p, const piece::Element &e) {
+		Partie(p, e, { 0.15f, 0.f, 0.05f }, { 0.85f, 0.1f, 0.95f }, kNoir);
+		Partie(p, e, { 0.25f, 0.1f, 0.18f }, { 0.75f, 0.28f, 0.82f }, kNoir);
+		Partie(p, e, { 0.18f, 0.28f, 0.18f }, { 0.82f, 0.38f, 0.82f }, kCoque);
+		Partie(p, e, { 0.08f, 0.38f, 0.08f }, { 0.92f, 0.48f, 0.92f }, kCoque);
+		Partie(p, e, { 0.f, 0.48f, 0.f }, { 1.f, 0.58f, 1.f }, kCoque);
+		Partie(p, e, { 0.1f, 0.58f, 0.12f }, { 0.9f, 0.59f, 0.88f }, kNoir); // le creux où l'on s'assoit
+		const NkVec3f bas = e.centre - NkVec3f(0.f, e.taille.y * 0.5f, 0.f);
+		PaveIncline(p, bas + NkVec3f(0.36f, 0.84f, 0.f), { 0.10f, 0.45f, 0.30f }, NkMat4f::RotationZ(NkAngle::FromDeg(15.f)), kNoir);
+		PaveIncline(p, bas + NkVec3f(0.27f, 1.08f, 0.f), { 0.16f, 0.12f, 0.28f }, NkMat4f::RotationZ(NkAngle::FromDeg(15.f)), kNoir);
+	}
+
 	NkVec3f CouleurMur(const NkString &nom) {
 		if (nom.StartsWith("mur_comptoir") || nom.StartsWith("mur_hall")) return kVert;
 		if (nom.StartsWith("mur_petite") || nom.StartsWith("mur_fond")) return kMarbreBlanc;
@@ -276,6 +292,7 @@ namespace {
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
 		else if (e.type == "climatiseur") Climatiseur(p, e);
+		else if (e.type == "manege") Manege(p, e);
 		else if (e.type == "casque") Casque(p, e);
 		else if (e.type == "boite") Boite(p, e);
 		else if (e.type == "tablette") Pave(p, e.centre, e.taille, kNoir, 0.6f);
@@ -297,6 +314,7 @@ namespace {
 		else if (e.type == "fauteuil") Fauteuils(p, e);
 		else if (e.type == "cage" || e.type == "cage_cote") Cage(p, e);
 		else if (e.nom == "comptoir") Comptoir(p, e);
+		else if (e.nom == "comptoir_bout") Pave(p, e.centre, e.taille, kBlanc, 0.4f);
 		else Pave(p, e.centre, e.taille, kTapis);
 	}
 
