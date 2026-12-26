@@ -18,7 +18,7 @@ namespace {
 	// Les couleurs, relevées à l'oeil sur les photos.
 	const NkVec3f kBeige = { 0.80f, 0.70f, 0.48f }, kVert = { 0.45f, 0.47f, 0.16f }, kMarbreBlanc = { 0.75f, 0.75f, 0.76f };
 	const NkVec3f kBlanc = { 0.88f, 0.88f, 0.90f }, kNoir = { 0.12f, 0.12f, 0.13f }, kGris = { 0.42f, 0.42f, 0.45f };
-	const NkVec3f kBois = { 0.35f, 0.12f, 0.05f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
+	const NkVec3f kBois = { 0.45f, 0.21f, 0.11f }, kCiel = { 0.65f, 0.80f, 0.92f }, kEcran = { 0.05f, 0.08f, 0.20f };
 	const NkVec3f kTapis = { 0.05f, 0.30f, 0.16f }, kSol = { 0.20f, 0.20f, 0.22f };
 
 	// La lumière reçue par chaque face, peinte dans la couleur du cube. Tous les pavés sont alignés sur les axes :
@@ -91,13 +91,15 @@ namespace {
 		return e;
 	}
 
-	// Deux fauteuils collés, sans dossier : pour chacun une assise à 48 cm et deux accoudoirs à 67 cm.
+	// Une rangée de fauteuils sans dossier, un tous les 75 cm : pour chacun une assise à 48 cm et deux accoudoirs à 67 cm.
 	void Fauteuils(const Pinceau &p, const piece::Element &e) {
 		const bool lelongX = e.taille.x > e.taille.z;
 		const float32 assise = 0.48f / e.taille.y, pied = 0.15f / e.taille.y;
-		for (int32 i = 0; i < 2; ++i) {
-			const float32 d = 0.5f * (float32)i; // le début de ce fauteuil le long de la rangée
-			const float32 bords[4] = { d + 0.005f, d + 0.08f, d + 0.42f, d + 0.495f };
+		const int32 nombre = (int32)((lelongX ? e.taille.x : e.taille.z) / 0.75f + 0.5f); // 1.50 m : 2, 0.74 m : 1
+		const float32 pas = 1.f / (float32)nombre;
+		for (int32 i = 0; i < nombre; ++i) {
+			const float32 d = pas * (float32)i; // le début de ce fauteuil le long de la rangée
+			const float32 bords[4] = { d + 0.01f * pas, d + 0.16f * pas, d + 0.84f * pas, d + 0.99f * pas };
 			for (int32 k = 0; k < 3; ++k) {
 				const bool siege = k == 1;
 				const float32 bas = siege ? pied : 0.02f, haut = siege ? assise : 1.f;
@@ -129,7 +131,8 @@ namespace {
 			Pave(p, { e.centre.x, dessus + 0.025f, e.centre.z }, { 0.26f, 0.05f, 0.28f }, kBlanc, 0.3f);
 	}
 
-	// Une cage : 4 poteaux, et des barres en haut et à mi-hauteur.
+	// Une cage : 4 poteaux, un cadre en haut, et des barres à mi-hauteur sauf du côté par où on entre.
+	// cage : on entre par z minimal. cage_cote : on entre par x maximal, et vers la cage voisine en z maximal.
 	void Cage(const Pinceau &p, const piece::Element &e) {
 		const float32 x = 0.07f / e.taille.x, y = 0.07f / e.taille.y, z = 0.07f / e.taille.z; // des barres de 7 cm
 		for (int32 i = 0; i < 4; ++i) {
@@ -140,7 +143,13 @@ namespace {
 		Partie(p, e, { 0.f, 1.f - y, 1.f - z }, { 1.f, 1.f, 1.f }, kNoir, 0.5f);
 		Partie(p, e, { 0.f, 1.f - y, 0.f }, { x, 1.f, 1.f }, kNoir, 0.5f);
 		Partie(p, e, { 1.f - x, 1.f - y, 0.f }, { 1.f, 1.f, 1.f }, kNoir, 0.5f);
-		Partie(p, e, { 0.f, 0.5f, 1.f - z }, { 1.f, 0.5f + y, 1.f }, kNoir, 0.5f);
+		Partie(p, e, { 0.f, 0.5f, 0.f }, { x, 0.5f + y, 1.f }, kNoir, 0.5f);
+		if (e.type == "cage") {
+			Partie(p, e, { 1.f - x, 0.5f, 0.f }, { 1.f, 0.5f + y, 1.f }, kNoir, 0.5f);
+			Partie(p, e, { 0.f, 0.5f, 1.f - z }, { 1.f, 0.5f + y, 1.f }, kNoir, 0.5f);
+		} else {
+			Partie(p, e, { 0.f, 0.5f, 0.f }, { 1.f, 0.5f + y, z }, kNoir, 0.5f);
+		}
 	}
 
 	// Un montant de l'arche : un socle noir, deux poteaux blancs et des étagères entre eux.
@@ -178,7 +187,7 @@ namespace {
 									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f), kEcran, 0.15f);
 		} else if (e.type == "etagere") Etagere(p, e);
 		else if (e.type == "fauteuil") Fauteuils(p, e);
-		else if (e.type == "cage") Cage(p, e);
+		else if (e.type == "cage" || e.type == "cage_cote") Cage(p, e);
 		else if (e.nom == "comptoir") Comptoir(p, e);
 		else Pave(p, e.centre, e.taille, kTapis);
 	}

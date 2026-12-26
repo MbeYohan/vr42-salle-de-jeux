@@ -27,6 +27,8 @@ meuble comptoir -1.440 0.620 0.920 1.800 1.240 0.840
 # Cages et fauteuils du hall : places sur photo
 cage cage1 -0.750 1.125 2.950 1.500 2.250 1.200
 cage cage2 -2.550 1.125 2.950 1.500 2.250 1.200
+cage cage3 -6.175 1.125 2.950 1.750 2.250 1.200
+cage cage4 -7.925 1.125 2.950 1.750 2.250 1.200
 fauteuil fauteuils_hall -7.510 0.335 0.330 1.500 0.670 0.500
 #
 # Salle PlayStation
@@ -50,6 +52,9 @@ etagere etagere3 -2.320 0.415 -0.670 0.300 0.030 0.600
 #
 # Couloir, petite salle, simulateurs, salle du fond : niveau simple
 mur mur_couloir_1 -8.070 1.250 -1.000 2.700 2.500 0.000
+# Porte scellee au bout du couloir : largeur mesuree, hauteur estimee
+porte porte_scellee -9.770 1.075 -1.000 0.700 2.150 0.000
+mur linteau_couloir -9.770 2.325 -1.000 0.700 0.350 0.000
 mur mur_couloir_2 -10.795 1.250 -1.000 1.350 2.500 0.000
 mur mur_petite_1 -7.795 1.250 -3.850 2.150 2.500 0.000
 mur mur_petite_2 -8.870 1.250 -2.425 0.000 2.500 2.850
@@ -60,3 +65,10 @@ mur mur_simu_4 -13.320 1.250 0.000 1.700 2.500 0.000
 mur mur_fond_1 -11.470 1.250 -1.100 0.000 2.500 2.200
 mur mur_fond_2 -12.820 1.250 -2.200 2.700 2.500 0.000
 meuble estrade -13.245 0.150 3.745 1.850 0.300 3.610
+# Cages des simulateurs : largeurs mesurees, hauteur estimee. cage_cote : ouverte vers l'arche
+cage cage_simu_1 -11.305 1.125 4.630 2.030 2.250 1.840
+cage cage_simu_2 -13.245 1.125 4.630 1.850 2.250 1.840
+cage_cote cage_simu_3 -13.245 1.125 2.825 1.850 2.250 1.770
+cage_cote cage_simu_4 -13.245 1.125 1.040 1.850 2.250 1.800
+# Fauteuil seul contre l'arche : place sur photo, dos au mur du hall
+fauteuil fauteuil_arche -10.540 0.335 3.330 0.500 0.670 0.740

@@ -63,6 +63,10 @@ L'origine est le coin au sol entre le mur de la fenêtre et le mur du comptoir. 
 | Télé 1 | -401 à -306 | -385 | estimée, écart de 91 mesuré |
 | Télé 2 | -587 à -492 | -385 | estimée, écart de 91 mesuré |
 | Télé 3 | -217 | -115 à -20 | estimée |
+| Cages du hall, à droite de la porte principale vue de l'intérieur | -880 à -530 | 235 à 355 | estimée sur photo, deux travées |
+| Cages des simulateurs | -1417 à -1029 | 14 à 555 | largeurs mesurées : 203 et 185, puis 184, 177 et 180 |
+| Fauteuil contre l'arche des simulateurs | -1079 à -1029 | 296 à 370 | estimée sur photo |
+| Porte scellée au bout du couloir | -1012 à -942 | -100 | largeur mesurée, elle ne s'ouvre pas |
 
 Une position estimée vient d'un calcul sur les photos, avec une télé de 95 et le comptoir de 180 comme règles. Elle est juste à 10 cm près environ. La scène doit l'être à 2 cm : ces positions restent à reprendre au ruban, et le fichier de la salle change sans que le programme change.
 
@@ -98,7 +102,7 @@ Ce que ce contrôle ne dit pas : il compare la scène au relevé, pas à la vrai
 
 **La salle en miroir.** Dans ma première version du repère, x allait vers l'arche. Avec y vers le haut et z vers la porte, ce repère est gauche, alors que NKXR attend un repère droit. La salle aurait été construite en miroir, le comptoir du mauvais côté, avec toutes ses cotes justes : le mètre virtuel n'aurait rien vu. Une distance ne distingue pas une pièce de son reflet, il faut aussi vérifier un côté. Ici, en entrant, la fenêtre et la télé 3 sont à droite.
 
-**La longueur du hall.** Le mur de la porte donne 330 + 195 + 203 + 110 + 60 = 898. Le mur d'en face donne 277 + 46 + 303 + 46 + 160 + 138 + 59 = 1029. L'écart est de 131, trop grand pour une erreur de ruban : un morceau a été oublié ou compté deux fois. Je retiens 1029, parce que le couloir derrière ce mur confirme sa partie droite : 160 + 138 + 59 = 357 d'un côté, 270 + 70 + 15 = 355 de l'autre. L'écart ne touche ni le comptoir ni les postes.
+**La longueur du hall.** Le mur de la porte donne 330 + 195 + 203 + 110 + 60 = 898. Le mur d'en face donne 277 + 46 + 303 + 46 + 160 + 138 + 59 = 1029. L'écart est de 131, trop grand pour une erreur de ruban : un morceau a été oublié ou compté deux fois. Je retiens 1029, parce que le couloir derrière ce mur confirme sa partie droite : 160 + 138 + 59 = 357 d'un côté, 270 + 70 + 15 = 355 de l'autre. Une photo va pourtant dans l'autre sens : la cage du hall finit tout près de l'arche, alors que mon plan laisse 149 entre les deux. La cote reste à reprendre au ruban. L'écart ne touche ni le comptoir ni les postes.
 
 Une chaîne de cotes ne prouve rien seule. Il en faut une deuxième, prise sur le mur d'en face, pour voir ce qu'on a oublié.
 
