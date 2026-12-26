@@ -13,6 +13,8 @@ namespace piece {
 		nkentseu::renderer::NkRenderer *moteur = nullptr;
 		nkentseu::renderer::NkOffscreenTarget *image = nullptr;
 		nkentseu::renderer::NkMeshHandle cube;		   // le cube d'un mètre, avec la lumière peinte sur ses faces
+		nkentseu::renderer::NkMeshHandle coque; // les deux formes rondes des simulateurs de montagnes russes
+		nkentseu::renderer::NkMeshHandle pied;
 		nkentseu::renderer::NkMatInstHandle materiau; // vide avec --pbr : le kit prend alors son matériau par défaut
 	};
 
