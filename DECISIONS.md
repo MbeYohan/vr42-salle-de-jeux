@@ -42,7 +42,7 @@ Option B : partir des pixels voulus. Pour un petit angle, pixels = hauteur / dis
 
 Raison : l'option B garde le panneau lisible sur l'écran où il est vraiment regardé. 24 pixels laissent une marge au-dessus du seuil de 20 du cours. Le prix : avec peu de pixels par degré, les lettres sont grandes et le panneau large (0.99 x 0.30 m pour deux lignes courtes). J'ai donc réduit le texte et agrandi la fenêtre. Sur un vrai casque à 20 pixels par degré, le même calcul rendrait des lettres deux fois plus petites, sans toucher au code.
 
-Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'image. Vers les bords, l'angle d'un pixel change, et une lettre au bord de la vue n'a pas exactement 24 pixels.
+Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'image. Vers les bords, l'angle d'un pixel change, et une lettre au bord de la vue n'a plus tout à fait 24 pixels.
 
 ## Semaine 4 (21 au 27 décembre 2026)
 
@@ -50,7 +50,7 @@ Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'imag
 
 Choix : la salle est construite maintenant, avec les cotes mesurées et, là où il en manque, des positions estimées sur photo. Chaque cote dit d'où elle vient dans docs/PIECE.md. Je l'ai décidé le 26 décembre.
 
-Problème : je suis revenu de la game zone avec les murs et la taille des meubles, mais sans certaines positions, comme la distance des fauteuils aux télés. Deux chaînes de cotes du hall se contredisent aussi, 898 contre 1029.
+Problème : je suis revenu de la game zone avec les murs et la taille des meubles, mais sans certaines positions, comme la distance des fauteuils aux télés. Deux chaînes de cotes du hall se contredisaient aussi, 898 contre 1029 : les photos ont montré ensuite un muret compté deux fois et un mur de 39 d'épaisseur.
 
 Option A : attendre de retourner mesurer avant de coder. C'est ce que j'avais choisi à la semaine 2. La scène serait juste du premier coup, mais la pièce aux cotes a déjà 3 semaines de retard, et le déplacement et les objets l'attendent.
 
@@ -58,4 +58,4 @@ Option B : construire avec les valeurs disponibles, dans un fichier séparé du 
 
 Raison : avec l'option B, une cote reprise au ruban change un nombre dans data/salle.txt, sans recompiler. Les murs, les télés et le comptoir sont là pour tester le déplacement. Le prix : les positions estimées sont justes à 10 cm près environ, alors que la scène doit l'être à 2 cm. Tant qu'elles ne sont pas reprises, je ne peux pas dire que toute la salle respecte la tolérance.
 
-Ce qui peut mentir : le mètre virtuel compare la scène au relevé. Sur 5 cotes mesurées, il écrit « juste a 2 cm ». Il ne dit rien des positions estimées, parce qu'il n'y a pas de valeur au ruban pour les juger.
+Ce qui peut mentir : le mètre virtuel compare la scène au relevé. Sur 6 cotes mesurées, il écrit « juste a 2 cm ». Il ne dit rien des positions estimées, parce qu'il n'y a pas de valeur au ruban pour les juger.

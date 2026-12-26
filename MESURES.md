@@ -366,4 +366,4 @@ J'avais d'abord accusé les ombres, l'occlusion ambiante et le halo. Je les ai c
 
 6.930 ms est la durée d'une image de l'écran (1000 / 144 = 6.944). Le programme attend l'écran, donc le vrai temps de dessin est plus court et je ne le connais pas. Le gain de 5.2 est un minimum. Pour la même raison, comparer un œil et deux avec la lumière peinte donnerait deux fois 6.9 ms, et ferait croire que le deuxième œil est gratuit.
 
-La lumière peinte a un prix : pas d'ombre portée, et un meuble tourné de 45 degrés aurait une lumière fausse.
+La lumière peinte a un prix : pas d'ombre portée, et un meuble tourné de 45 degrés a une lumière fausse. C'est le cas des 3 planches inclinées de l'arche PlayStation, ajoutées après cette mesure.
