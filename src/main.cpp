@@ -3,8 +3,8 @@
 //
 // Chaque image :
 //   1. NKXR : WaitFrame, BeginFrame, LocateViews (la pose et le champ de vision de chaque oeil) ;
-//   2. NKRenderer : pour chaque oeil, la salle de data/salle.txt en fil de fer, projetée avec la pose
-//      de l'oeil, dessinée en 2D dans sa moitié de fenêtre ;
+//   2. NKRenderer : pour chaque oeil, la salle de data/salle.txt en 3D (src/piece/rendu.cpp), avec la
+//      pose de l'oeil, montrée dans sa moitié de fenêtre, puis le panneau en 2D par-dessus ;
 //   3. NKXR : EndFrame.
 // À la fermeture, le journal donne le temps d'image : moyenne, médiane, centile 99, pire image, images lentes.
 //
@@ -12,12 +12,15 @@
 //   --ipd M      écart interpupillaire en mètres (défaut 0.063)
 //   --images N   s'arrête seul après N images
 //   --sans-prediction   dessine avec la pose de maintenant au lieu de la pose prédite
+//   --metre      montre le mètre virtuel dès le départ (sinon, touche M)
+//   --pbr        calcule la lumière à chaque pixel au lieu de la lumière peinte (pour mesurer son coût)
 // Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
 
 #include "NKWindow/NKMain.h"
 #include "NKWindow/Core/NkWindow.h"
 #include "NKWindow/Core/NkWindowConfig.h"
 #include "NKEvent/NkEventSystem.h"
+#include "NKEvent/NkKeyboardEvent.h"
 #include "NKEvent/NkWindowEvent.h"
 #include "NKLogger/NkLog.h"
 #include "NKMath/NkFunctions.h"
@@ -27,6 +30,7 @@
 
 #include "NKRHI/Core/NkDeviceFactory.h"
 #include "NKRenderer/NkRenderer.h"
+#include "NKRenderer/Tools/Offscreen/NkOffscreenTarget.h"
 #include "NKRenderer/Tools/Render2D/NkRender2D.h"
 #include "NKRenderer/Tools/Text/NkTextRenderer.h"
 
@@ -34,6 +38,7 @@
 #include "NKXR/NKXR.h"
 
 #include "piece/piece.h"
+#include "piece/rendu.h"
 
 using namespace nkentseu;
 using namespace nkentseu::renderer;
@@ -113,44 +118,13 @@ namespace {
 	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
 	const piece::Cote kCotes[] = {
 		{ "comptoir", "mur_fenetre", 'x', 0.54f },
-		{ "montant_droit", "montant_gauche", 'x', 3.03f },
+		{ "mur_comptoir", "muret_arche", 'x', 3.03f },
+		{ "mur_fenetre", "montant_simu_1", 'x', 8.98f },
 		{ "tele1", "tele2", 'x', 0.91f },
 		{ "poste1", "mur_tele3", 'x', 0.80f },
 		{ "poste1", "poste3", 'z', 0.70f },
 	};
 	constexpr float32 kTolerance = 0.02f; // la scène doit être juste à 2 cm
-
-	NkVec4f Couleur(const NkString &type) {
-		if (type == "mur") return { 0.55f, 0.55f, 0.45f, 1.f };
-		if (type == "ouverture") return { 0.35f, 0.65f, 0.95f, 1.f };
-		if (type == "tele" || type == "etagere") return { 0.95f, 0.60f, 0.20f, 1.f };
-		if (type == "cage") return { 0.40f, 0.40f, 0.45f, 1.f };
-		return { 0.45f, 0.80f, 0.50f, 1.f }; // meuble, fauteuil
-	}
-
-	// Les 12 arêtes d'une boîte. Un sommet a pour numéro 3 bits : x, y et z, au début ou à la fin de la boîte.
-	// Une arête relie deux sommets qui ne diffèrent que d'un bit.
-	void Boite(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p, const piece::Element &e) {
-		NkVec3f c[8];
-		for (int32 i = 0; i < 8; ++i)
-			c[i] = { e.centre.x + ((i & 1) ? 0.5f : -0.5f) * e.taille.x, e.centre.y + ((i & 2) ? 0.5f : -0.5f) * e.taille.y,
-					 e.centre.z + ((i & 4) ? 0.5f : -0.5f) * e.taille.z };
-		const NkVec4f couleur = Couleur(e.type);
-		for (int32 i = 0; i < 8; ++i)
-			for (int32 bit = 1; bit <= 4; bit *= 2)
-				if ((i & bit) == 0) Segment(r2d, vue, p, c[i], c[i | bit], couleur);
-	}
-
-	// Ce que voit un oeil : une grille au sol, une ligne par mètre, et tous les éléments de la salle.
-	void DessinerOeil(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p,
-					  const NkVector<piece::Element> &salle) {
-		r2d->FillRect({ p.x, p.y, p.l, p.h }, { 0.06f, 0.07f, 0.10f, 1.f });
-		const NkVec4f grille = { 0.18f, 0.19f, 0.24f, 1.f };
-		for (int32 x = -14; x <= 0; ++x) Segment(r2d, vue, p, { (float32)x, 0.f, -4.f }, { (float32)x, 0.f, 6.f }, grille);
-		for (int32 z = -4; z <= 6; ++z) Segment(r2d, vue, p, { -14.f, 0.f, (float32)z }, { 0.f, 0.f, (float32)z }, grille);
-		for (usize i = 0; i < salle.Size(); ++i) Boite(r2d, vue, p, salle[i]);
-		r2d->DrawRect({ p.x, p.y, p.l, p.h }, { 0.5f, 0.5f, 0.55f, 1.f }, 1.f);
-	}
 
 	// Le panneau de consignes, ancré dans la salle : il reste à sa place quand la tête tourne.
 	constexpr float32 kPanneauX = -4.27f, kPanneauY = 2.2f, kPanneauZ = 1.4f; // centre, en mètres : à 1.5 m du départ, au-dessus de la vue
@@ -415,6 +389,8 @@ int nkmain(const NkEntryState &state) {
 	gSansCache = sansCache;
 	const uint32 nbYeux = unOeil ? 1u : (uint32)nkxr::NK_XR_EYE_COUNT;
 
+	bool metreVisible = LireDrapeau(state, "--metre");
+	const bool pbr = LireDrapeau(state, "--pbr");
 	NkVector<piece::Element> salle;
 	if (!piece::Charger("data/salle.txt", salle)) return 6;
 	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
@@ -491,6 +467,14 @@ int nkmain(const NkEntryState &state) {
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
 													  { demi, 0.f, demi, (float32)devInit.height } };
 	nkxr::NkXrView vues[nkxr::NK_XR_EYE_COUNT];
+	piece::Oeil yeux[nkxr::NK_XR_EYE_COUNT];
+	const char *const nomsYeux[nkxr::NK_XR_EYE_COUNT] = { "oeil_gauche", "oeil_droit" };
+	for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
+		if (piece::CreerOeil(device, rEcran, devInit.width / 2, devInit.height, nomsYeux[oeil], pbr, yeux[oeil]))
+			continue;
+		logger.Errorf("[VR42] le moteur 3D de %s a ete refuse\n", nomsYeux[oeil]);
+		return 7;
+	}
 	uint64 image = 0, vuesLocalisees = 0;
 	float32 ecartMax = 0.f; // le plus grand écart vu entre l'IPD demandé et la distance réelle des deux yeux
 	NkVector<float64> tempsImage;  // durée de chaque image, en ms, d'un tour de boucle au suivant
@@ -515,6 +499,8 @@ int nkmain(const NkEntryState &state) {
 		NkEvent *ev = nullptr;
 		while (NkEvents().PollEvent(ev)) {
 			if (ev->As<NkWindowCloseEvent>() != nullptr) tourne = false;
+			if (auto *touche = ev->As<NkKeyPressEvent>())
+				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
 		}
 		nkxr::NkXrEvent xe;
 		while (session->PollEvent(xe)) {
@@ -584,8 +570,10 @@ int nkmain(const NkEntryState &state) {
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
 					if (vuesOk) {
-						DessinerOeil(r2d, vues[oeil], panneaux[oeil], salle);
-						DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
+						piece::DessinerSalle(yeux[oeil], rEcran->GetCmd(), vues[oeil], salle);
+						r2d->DrawImage(yeux[oeil].image->GetColorResult(),
+									   { panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h });
+						if (metreVisible) DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
 						if (panneauPret)
 							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau);
 					} else
@@ -636,6 +624,7 @@ int nkmain(const NkEntryState &state) {
 	AfficherErreur("sans prediction", erreurSans);
 	if (audioOk) moteur.Shutdown();
 	nkxr::NkXrSession::Destroy(session);
+	for (uint32 oeil = 0; oeil < nbYeux; ++oeil) NkRenderer::Destroy(yeux[oeil].moteur);
 	NkRenderer::Destroy(rEcran);
 	NkDeviceFactory::Destroy(device);
 	return vuesLocalisees > 0 ? 0 : 5;
