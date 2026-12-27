@@ -97,3 +97,21 @@ Au début, il fallait toucher l'appareil avec le rayon de la main. En essayant, 
 La télécommande blanche se raccroche au mur : son support devient bleu quand il est vide, et viser à moins de 25 cm suffit. Les 2 écrans devant les sièges de conduite n'y répondent pas, ils ont leur propre télécommande. Je suppose que la blanche commande les 2 climatiseurs.
 
 ![À gauche, le tiroir : la manette visée est en jaune, la télécommande des télés est sur le comptoir. Au milieu, la télé 1 visée, entourée de jaune, et les 2 places vides en bleu. À droite, la télécommande des climatiseurs va retourner sur son support](docs/images/saisie-manettes.png)
+
+### Les 4 postes : 3 PlayStation et le simulateur de conduite
+
+Choix : un poste est un endroit où l'on paie du temps. Les postes 1, 2 et 3 sont les 3 télés de la salle PlayStation, le poste 4 est le simulateur de conduite. Je l'ai décidé le 27 décembre.
+
+Problème : le sujet parle de 4 postes. Dans la vraie salle, 2 postes seulement reçoivent des manettes à l'ouverture, celles des 2 PS5.
+
+Option A : inventer 2 postes PlayStation de plus, pour avoir 4 postes identiques. La scène ne serait plus la salle d'Ernest.
+
+Option B : compter les endroits qui existent vraiment.
+
+Raison : l'échelle 1 et la salle réelle sont le but du projet. Le prix : les 4 postes ne s'ouvrent pas avec les mêmes gestes, et les 4 manettes n'en équipent que 2.
+
+Au-dessus de chaque poste, un panneau donne le temps payé qui reste. À la fin, il devient rouge et le poste sonne : un bip par seconde, 10 au plus, placé dans l'espace à l'endroit du panneau. Un son continu fatiguerait tout le monde, un seul bip se raterait. Le bruit continu posé sur la télé 1 à la semaine 3 a disparu : il ne voulait rien dire.
+
+Ce qui peut mentir : le texte est peint par-dessus l'image, il se lirait donc à travers les murs. Le programme ne l'écrit que si les deux bouts du panneau sont visibles depuis l'oeil. Les barres des cages ne comptent pas : le texte du poste 4 peut passer devant une barre. Les durées de data/postes.txt sont choisies pour l'essai, elles ne viennent pas de la salle.
+
+![À gauche, le poste 2 a fini son temps, le poste 1 continue. Au milieu, le poste 4 et ses volants. À droite, le tabouret derrière le comptoir](docs/images/temps-et-details.png)
