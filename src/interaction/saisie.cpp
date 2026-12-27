@@ -80,17 +80,17 @@ namespace interaction {
 		// Chaque télécommande n'agit que sur un type d'appareil. Les écrans de conduite, de type ecran, n'obéissent à aucune.
 		NkString TypeCommande(const Element &telecommande) { return telecommande.nom == "telecommande_clim" ? "climatiseur" : "tele"; }
 
-		// L'appareil que la télécommande montre, ou -1 : celui qui est au bout de la direction, sinon le plus proche d'elle, à
+		// L'appareil de ce type que le joueur regarde, ou -1 : celui qui est au bout de la direction, sinon le plus proche d'elle, à
 		// 15 degrés au plus. L'angle part de la tête, pas de la main : la main est 31 cm à côté du regard, et l'appareil
 		// au milieu de l'image n'était presque jamais au bout de son rayon. Le centre de l'appareil doit être visible.
 		int32 ChercherAppareil(const NkVector<Element> &solides, const NkVector<Element> &salle, const NkVec3f &tete,
-							   const NkVec3f &direction, const Element &telecommande) {
-			const NkString eteint = TypeCommande(telecommande), allume = eteint + "_allume";
+							   const NkVec3f &direction, const NkString &eteint) {
+			const NkString allume = eteint + "_allume", finie = eteint + "_finie"; // finie : un chrono arrivé au bout
 			float32 t, meilleur = kCone;
 			int32 axe, trouve = -1;
 			const int32 touche = PremierSolide(solides, tete, direction, kPorteeTele, t, axe);
 			for (usize i = 0; i < salle.Size(); ++i) {
-				if (salle[i].type != eteint && salle[i].type != allume) continue;
+				if (salle[i].type != eteint && salle[i].type != allume && salle[i].type != finie) continue;
 				if (touche >= 0 && solides[touche].nom == salle[i].nom) return (int32)i;
 				const NkVec3f vers = salle[i].centre - tete;
 				const float32 distance = vers.Len();
@@ -143,12 +143,15 @@ namespace interaction {
 						saisie.vise = (int32)i;
 					}
 				}
+			// Un objet passe avant un chrono : le clic droit et le clic gauche ne montrent jamais deux choses en jaune.
+			if (saisie.vise < 0) saisie.appareil = ChercherAppareil(solides, salle, tete, direction, "affiche");
 			if (saisie.vise >= 0) salle[saisie.vise].vise = true;
+			if (saisie.appareil >= 0) salle[saisie.appareil].vise = true;
 			return;
 		}
 
 		if (salle[saisie.tenu].type == "telecommande") {
-			saisie.appareil = ChercherAppareil(solides, salle, tete, direction, salle[saisie.tenu]);
+			saisie.appareil = ChercherAppareil(solides, salle, tete, direction, TypeCommande(salle[saisie.tenu]));
 			if (saisie.appareil >= 0) salle[saisie.appareil].vise = true;
 		}
 		const int32 support = ChercherSupport(salle, salle[saisie.tenu]);
@@ -209,6 +212,15 @@ namespace interaction {
 		const NkString eteint = TypeCommande(salle[saisie.tenu]);
 		appareil.type = appareil.type == eteint ? eteint + "_allume" : eteint;
 		return &appareil;
+	}
+
+	bool Visible(const NkVector<Element> &solides, const NkVec3f &oeil, const NkVec3f &point) {
+		const NkVec3f vers = point - oeil;
+		const float32 distance = vers.Len();
+		float32 t;
+		int32 axe;
+		// 1 cm de moins : le point est posé sur la face d'un solide, qui ne doit pas le cacher lui-même.
+		return distance <= 0.01f || PremierSolide(solides, oeil, vers * (1.f / distance), distance - 0.01f, t, axe) < 0;
 	}
 
 	float32 EcartPlace(const NkVector<Element> &salle, const Element &manette) {

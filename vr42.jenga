@@ -34,8 +34,30 @@ with workspace("VR42", location="."):
         cppdialect("C++17")
         location(".")
         files(["tests/saisie_test.cpp", "src/piece/piece.cpp", "src/interaction/deplacement.cpp",
-               "src/interaction/saisie.cpp"])
+               "src/interaction/saisie.cpp", "src/interface/temps.cpp"])
         includedirs(["src"])
         user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
+    # Le test du temps payé, sans fenêtre, sur les vrais postes.
+    with project("TestTemps"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/temps_test.cpp", "src/piece/piece.cpp", "src/interface/temps.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
+    # Le test des calculs du panneau lisible et du son placé (src/interface/panneau.h et son.h).
+    with project("TestInterface"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/interface_test.cpp"])
+        includedirs(["src"])
+        user3d() # pour l'édition de liens du kit : sans elle, le test cherche une DLL absente et ne démarre pas
         with filter("system:Windows"):
             usetoolchain("llvm-mingw")

@@ -21,13 +21,15 @@ jenga build --config Release
 .\Build\Bin\Release-Windows\VR42\VR42.exe --ipd 0.063
 ```
 
-Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette ou la télécommande visée, puis la poser. Clic gauche, télécommande en main : allumer ou éteindre l'appareil entouré ou peint en jaune, celui qu'on regarde. La noire, sur le comptoir, commande les télés. La blanche, au mur derrière le comptoir, commande les climatiseurs et se raccroche à son support, bleu quand il est vide. La souris reste dans la fenêtre : Échap la libère, un clic la reprend. `--ipd` donne l'écart entre les yeux en mètres. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). Le journal est écrit dans `logs/`.
+Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette ou la télécommande visée, puis la poser. Clic gauche, télécommande en main : allumer ou éteindre l'appareil entouré ou peint en jaune, celui qu'on regarde. La noire, sur le comptoir, commande les télés. La blanche, au mur derrière le comptoir, commande les climatiseurs et se raccroche à son support, bleu quand il est vide. La souris reste dans la fenêtre : Échap la libère, un clic la reprend. `--ipd` donne l'écart entre les yeux en mètres. Un panneau au-dessus de chaque poste donne le temps payé restant. Main vide, un clic gauche sur le panneau entouré en jaune lance le chrono, un second l'arrête et le remet au départ. Il sonne à la fin. Les durées, en secondes, sont dans `data/postes.txt`. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). `--validation` écrit au journal les fautes graphiques que trouve le pilote, s'il a sa couche de validation. Le journal est écrit dans `logs/`.
 
-## Vérifier le déplacement et la saisie
+## Vérifier
 
 ```
 .\Build\Bin\Release-Windows\TestDeplacement\TestDeplacement.exe
 .\Build\Bin\Release-Windows\TestSaisie\TestSaisie.exe
+.\Build\Bin\Release-Windows\TestTemps\TestTemps.exe
+.\Build\Bin\Release-Windows\TestInterface\TestInterface.exe
 ```
 
-À lancer depuis la racine du dépôt. Le premier test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle. Le second prend les 4 manettes dans le tiroir, les pose à leur place, allume une télé et un climatiseur avec leur télécommande, puis essaie ce qui doit être refusé.
+À lancer depuis la racine du dépôt. Le premier test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle. Le deuxième prend les 4 manettes dans le tiroir, les pose à leur place, allume une télé et un climatiseur avec leur télécommande, puis essaie ce qui doit être refusé. Le troisième vérifie le temps payé, ses panneaux et ses bips. Le dernier vérifie le panneau lisible et le son placé.

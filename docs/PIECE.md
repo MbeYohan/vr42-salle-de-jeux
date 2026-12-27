@@ -136,6 +136,6 @@ Une chaîne de cotes ne prouve rien seule. Il en faut une deuxième, prise sur l
 
 ## Ce qui manque
 
-Chaque cote a été prise une seule fois, et je n'ai pas mesuré les diagonales : je ne peux donc pas affirmer que les murs sont d'équerre. Il manque aussi une photo du ruban posé, l'épaisseur du mur de l'arche au ruban, et la hauteur de la deuxième porte du hall. Les télés des cages sont inclinées vers le bas dans la vraie salle, elles sont droites dans la scène.
+Chaque cote a été prise une seule fois, et je n'ai pas mesuré les diagonales : je ne peux donc pas affirmer que les murs sont d'équerre. Il manque aussi une photo du ruban posé, l'épaisseur du mur de l'arche au ruban, et la hauteur de la deuxième porte du hall.
 
-La scène n'a pas encore les volants ni le tabouret derrière le comptoir.
+Trois détails sont placés sur photo seulement. Les 4 télés des cages penchent de 22 degrés vers l'avant : le calcul sur une photo donne entre 20 et 25 pour deux d'entre elles, et je l'applique aux deux autres. Les volants des sièges 1 et 2 ont leur centre à 95 du sol, le siège 3 n'en a pas. Le tabouret derrière le comptoir est juste à 20 près. Il remplit le couloir de 49 : dans la scène, le joueur passe au travers, parce qu'en vrai on le pousse du pied.

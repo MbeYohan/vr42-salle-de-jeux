@@ -5,6 +5,7 @@
 
 #include "interaction/deplacement.h"
 #include "interaction/saisie.h"
+#include "interface/temps.h"
 
 using namespace nkentseu;
 using math::NkVec3f;
@@ -146,6 +147,27 @@ int main() {
 	Verifie(interaction::Cliquer(salle, c) && c.tenu >= 0, "elle se reprend");
 	ranger(murClim, r);
 	Verifie(!r.accroche, "la telecommande des teles ne va pas sur ce support");
+
+	// Les chronos des postes, main vide. Ils arrivent en dernier : les essais d'avant se font sans panneau.
+	NkVector<temps::Poste> postes;
+	if (!temps::Charger("data/postes.txt", salle, postes)) return 1;
+	solides = piece::Solides(salle);
+	const auto regarder = [&](const NkVec3f &tete, const NkVec3f &cible, interaction::Saisie &qui) {
+		const NkVec3f vers = cible - tete, d = vers * (1.f / vers.Len());
+		// La main est à 31 cm du regard, comme dans le simulateur.
+		interaction::Viser(solides, salle, tete, tete + d * 0.4f + NkVec3f(0.18f, -0.25f, 0.f), d, qui);
+		return qui.appareil;
+	};
+	interaction::Saisie libre;
+	const NkVec3f salon = { -4.52f, 1.7f, -1.3f };
+	Verifie(regarder(salon, postes[1].centre, libre) == postes[1].affiche && salle[postes[1].affiche].vise, "main vide : le panneau du poste 2 est vise, en jaune");
+	salle[postes[1].affiche].type = "affiche_finie";
+	Verifie(regarder(salon, postes[1].centre, libre) == postes[1].affiche, "fini, il se vise encore");
+	Verifie(regarder(salon, postes[0].centre, libre) == postes[0].affiche && !salle[postes[1].affiche].vise, "le regard passe au poste 1 : le 2 n'est plus en jaune");
+	Verifie(interaction::Telecommander(salle, libre) == nullptr, "main vide, aucune tele ne s'allume");
+	Verifie(regarder(simus, postes[3].centre, libre) == postes[3].affiche, "le poste 4, depuis la salle des simulateurs");
+	Verifie(regarder({ -0.3f, 1.7f, 1.3f }, postes[0].centre, libre) < 0, "pres de la fenetre du hall, le mur vert cache le poste 1 : rien");
+	Verifie(regarder(salon, postes[1].centre, r) != postes[1].affiche, "telecommande en main : les chronos ne reagissent pas");
 	std::printf("%d echec(s)\n", echecs);
 	return echecs == 0 ? 0 : 1;
 }

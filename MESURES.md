@@ -274,7 +274,7 @@ Ce que j'ai vérifié :
 
 Hypothèse réfutée : après un premier essai DirectX 11 qui démarrait en 1.957 s, j'ai supposé que c'était la compilation des nuanceurs au premier lancement, et qu'un second lancement irait plus vite grâce au cache. Le second lancement a mis 1.677 s, le troisième 1.317 s. Le démarrage lent revient à chaque fois. Je ne sais pas encore ce que fait le kit pendant ces 1.6 s.
 
-Ce que la mesure ne dit pas : « aucune erreur dans le journal » ne prouve pas que les images sont soumises sans erreur. La couche de validation Vulkan n'apparaît pas dans la liste des couches chargées, donc une mauvaise utilisation de Vulkan ne serait pas signalée. Le journal DirectX 11 ne nomme pas la carte utilisée. Le temps de travail ne compte que le processeur : il ne compare pas le coût des deux backends sur la carte graphique. Avec la synchronisation verticale, les deux backends donnent la période de l'écran, quel que soit leur coût. Règle générale : pour comparer deux backends, il faut mesurer le temps de la carte graphique, pas le temps d'image.
+Ce que la mesure ne dit pas : « aucune erreur dans le journal » ne prouve pas que les images sont soumises sans erreur. La couche de validation Vulkan n'apparaît pas dans la liste des couches chargées, donc une mauvaise utilisation de Vulkan ne serait pas signalée. La suite, le 27 décembre, est à la fin de ce fichier. Le journal DirectX 11 ne nomme pas la carte utilisée. Le temps de travail ne compte que le processeur : il ne compare pas le coût des deux backends sur la carte graphique. Avec la synchronisation verticale, les deux backends donnent la période de l'écran, quel que soit leur coût. Règle générale : pour comparer deux backends, il faut mesurer le temps de la carte graphique, pas le temps d'image.
 ## S4 - Cout de la stereo, et une optimisation (24P817)
 
 Machine : Lenovo 20M6S3Q000, i7-8550U, 16 Go, UHD 620, ecran 60 Hz (meme machine qu'en S1).
@@ -371,3 +371,28 @@ J'avais d'abord accusé les ombres, l'occlusion ambiante et le halo. Je les ai c
 6.930 ms est la durée d'une image de l'écran (1000 / 144 = 6.944). Le programme attend l'écran, donc le vrai temps de dessin est plus court et je ne le connais pas. Le gain de 5.2 est un minimum. Pour la même raison, comparer un œil et deux avec la lumière peinte donnerait deux fois 6.9 ms, et ferait croire que le deuxième œil est gratuit.
 
 La lumière peinte a un prix : pas d'ombre portée, et un meuble tourné de 45 degrés a une lumière fausse. C'est le cas des 3 planches inclinées de l'arche PlayStation, ajoutées après cette mesure.
+
+## S4 : les deux backends avec la validation (22P005)
+
+En DirectX 11, la couche de validation signale 12 erreurs par image. Sans elle, le journal en écrivait 0. L'image est pourtant bonne à l'écran.
+
+Machine : Acer Nitro AN515-57, carte Intel UHD, 27 décembre 2026, build Release. La couche de validation vérifie chaque appel graphique et écrit les fautes au journal. L'option `--validation` la demande.
+
+| Essai en DirectX 11 | Images | Lignes `[ERR]` | Par image |
+|---|---|---|---|
+| 2 yeux | 400 | 4800 | 12 |
+| 2 yeux | 100 | 1200 | 12 |
+| 1 oeil (`--un-oeil`) | 100 | 600 | 6 |
+| 2 yeux, sans le post-traitement (essai provisoire) | 100 | 400 | 4 |
+
+Il n'y a que 2 messages différents, 2400 fois chacun sur 400 images. En voici un, tel quel :
+
+```
+[NkRHI_DX11][9/343] ID3D11DeviceContext::Draw: Input Assembler - Vertex Shader linkage error: Signatures between stages are incompatible. Semantic 'SV_VertexID' is defined for mismatched hardware registers between the output stage and input stage.
+```
+
+Une cause possible se lit dans le kit, fichier `NkDirectX11CommandBuffer.cpp`, lignes 273 et 274 : `if (pipe->il) mDeferred->IASetInputLayout(pipe->il);`. La description des sommets n'est changée que si le nouveau dessin en a une. Un dessin plein écran, comme le lissage des bords, n'en a pas : il garde celle des meubles. L'essai sans post-traitement va dans ce sens, puisque 800 erreurs sur 1200 disparaissent. Il en reste 4 par image, et je n'ai pas trouvé quel dessin les donne. Je n'ai pas modifié le kit.
+
+En Vulkan, je ne peux toujours rien affirmer. Le journal écrit `Validation layer demandee mais absente -> ignoree` : la couche n'est pas installée sur ma machine. Les 0 erreur de cet essai ne prouvent donc rien.
+
+Règle générale : zéro erreur ne veut rien dire tant qu'on n'a pas vérifié que quelqu'un cherche les erreurs.

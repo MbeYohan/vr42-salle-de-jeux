@@ -15,6 +15,8 @@ namespace piece {
 		nkentseu::renderer::NkMeshHandle cube;		   // le cube d'un mètre, avec la lumière peinte sur ses faces
 		nkentseu::renderer::NkMeshHandle coque; // les deux formes rondes des simulateurs de montagnes russes
 		nkentseu::renderer::NkMeshHandle pied;
+		nkentseu::renderer::NkMeshHandle galette; // l'assise ronde du tabouret
+		nkentseu::renderer::NkMeshHandle anneau;  // le cercle d'un volant
 		nkentseu::renderer::NkMatInstHandle materiau; // vide avec --pbr : le kit prend alors son matériau par défaut
 	};
 

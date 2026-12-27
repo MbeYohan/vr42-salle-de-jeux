@@ -39,6 +39,7 @@
 
 #include "interaction/deplacement.h"
 #include "interaction/saisie.h"
+#include "interface/temps.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
 
@@ -134,6 +135,7 @@ namespace {
 	constexpr float32 kPixelsVises = 24.f;     // le cours : une lettre se lit sans effort à partir de 20 pixels
 	constexpr float32 kMarge = 0.03f;          // entre le texte et le bord du panneau, en mètres
 	constexpr int32 kLignes = 2;
+	constexpr float32 kLignePoste = 0.17f; // la taille de police d'un panneau de poste, en mètres
 bool gSansCache = false; // S4 : --sans-cache => ancienne ecriture des lettres
 	const char *const kConsignes[kLignes] = { "Prends un objet", "Pose-le a son poste" };
 
@@ -195,7 +197,7 @@ bool gSansCache = false; // S4 : --sans-cache => ancienne ecriture des lettres
 	// le texte suit la perspective du panneau. PushClip du kit ne découpe pas ce texte dans notre programme
 	// (vu à l'écran) : une lettre qui sortirait de la moitié de fenêtre de cet oeil est sautée.
 	void EcrireLigneAvant(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position,
-					 const char *ligne, float32 hauteurLigne) {
+					 const char *ligne, float32 hauteurLigne, const NkVec3f &droite = { 1.f, 0.f, 0.f }) {
 		const NkFontHandle police = texte->GetDefaultFont();
 		for (const char *c = ligne; *c != 0; ++c) {
 			const NkVec3f local = VersOeil(vue, position);
@@ -206,14 +208,15 @@ bool gSansCache = false; // S4 : --sans-cache => ancienne ecriture des lettres
 				if (e.x >= p.x && e.x + LargeurLettre(texte, *c) * taille <= p.x + p.l)
 					texte->DrawText(e, lettre, police, taille, 0xFFFFFFFF);
 			}
-			position.x += LargeurLettre(texte, *c) * hauteurLigne;
+			position = position + droite * (LargeurLettre(texte, *c) * hauteurLigne);
 		}
 	}
 
 // S4 : version optimisee. Memes pixels que EcrireLigneAvant, mais
 //  - la largeur de chaque lettre est mise en cache (au lieu de 2 appels par lettre),
 //  - PixelsParRadian (2 tan) est calcule une fois par ligne, pas une fois par lettre.
-void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position, const char *ligne, float32 hauteurLigne) {
+void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, NkVec3f position, const char *ligne, float32 hauteurLigne,
+				 const NkVec3f &droite = { 1.f, 0.f, 0.f }) {
 	static float32 largeurs[256];
 	static bool connue[256] = { false };
 	const NkFontHandle police = texte->GetDefaultFont();
@@ -230,14 +233,16 @@ void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau
 			if (e.x >= p.x && e.x + l * taille <= p.x + p.l)
 				texte->DrawText(e, lettre, police, taille, 0xFFFFFFFF);
 		}
-		position.x += l * hauteurLigne;
+		position = position + droite * (l * hauteurLigne);
 	}
 }
 
 
 	void DessinerPanneau(NkRender2D *r2d, NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p,
-						 const TaillePanneau &t) {
+						 const TaillePanneau &t, const NkVector<piece::Element> &solides) {
 		const float32 mx = t.largeur * 0.5f, my = t.hauteur * 0.5f;
+		// Ce panneau est peint par-dessus l'image. Sans ce test, on le verrait à travers les murs, et à l'envers de dos.
+		if (vue.position.z <= kPanneauZ || !interaction::Visible(solides, vue.position, { kPanneauX, kPanneauY, kPanneauZ })) return;
 		const NkVec3f coins[4] = { { kPanneauX - mx, kPanneauY + my, kPanneauZ }, { kPanneauX + mx, kPanneauY + my, kPanneauZ },
 								   { kPanneauX + mx, kPanneauY - my, kPanneauZ }, { kPanneauX - mx, kPanneauY - my, kPanneauZ } };
 		// Rien n'est dessiné si un coin passe derrière l'oeil : sa projection n'aurait plus de sens.
@@ -260,7 +265,25 @@ void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau
 		// la première ligne de base est donc une hauteur de ligne sous le haut du texte.
 		for (int32 i = 0; i < kLignes; ++i) {
 			const float32 base = kPanneauY + my - kMarge - t.ligne * (1.f + 1.3f * (float32)i);
-			(gSansCache ? EcrireLigneAvant : EcrireLigne)(texte, vue, p, { kPanneauX - mx + kMarge, base, kPanneauZ }, kConsignes[i], t.ligne);
+			(gSansCache ? EcrireLigneAvant : EcrireLigne)(texte, vue, p, { kPanneauX - mx + kMarge, base, kPanneauZ }, kConsignes[i], t.ligne, NkVec3f(1.f, 0.f, 0.f));
+		}
+	}
+
+	// Le texte d'un panneau de poste : son nom et son temps payé, centrés. Le fond est un pavé de la salle. Le texte, lui,
+	// est peint par-dessus l'image : il n'est écrit que si on est devant et si aucun mur ne cache un de ses deux bouts.
+	void EcrirePoste(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p, const temps::Poste &poste,
+					 const NkVector<piece::Element> &solides) {
+		if ((vue.position - poste.centre).Dot(poste.avant) <= 0.f) return;
+		const NkVec3f bout = poste.droite * (temps::kLargeur * 0.45f);
+		if (!interaction::Visible(solides, vue.position, poste.centre - bout) ||
+			!interaction::Visible(solides, vue.position, poste.centre + bout)) return;
+		const NkString lignes[2] = { NkString("Poste ") + poste.nom, temps::Ecrire(poste.reste) };
+		for (int32 i = 0; i < 2; ++i) {
+			float32 largeur = 0.f;
+			for (const char *c = lignes[i].CStr(); *c != 0; ++c) largeur += LargeurLettre(texte, *c) * kLignePoste;
+			NkVec3f debut = poste.centre - poste.droite * (largeur * 0.5f);
+			debut.y += i == 0 ? 0.05f : -0.16f;
+			EcrireLigne(texte, vue, p, debut, lignes[i].CStr(), kLignePoste, poste.droite);
 		}
 	}
 
@@ -402,6 +425,8 @@ int nkmain(const NkEntryState &state) {
 	if (!interaction::PositionLibre(obstacles, kDepart))
 		logger.Errorf("[VR42] deplacement : le depart est dans un obstacle, le joueur ne pourra pas bouger\n");
 
+	NkVector<temps::Poste> postes; // leurs panneaux s'ajoutent à la salle
+	if (!temps::Charger("data/postes.txt", salle, postes)) return 8;
 	const NkVector<piece::Element> solides = piece::Solides(salle);
 	interaction::Saisie saisie;
 	int32 remplies = interaction::CompterPlaces(salle, saisie);
@@ -445,6 +470,10 @@ int nkmain(const NkEntryState &state) {
 	devInit.surface = fenetre.GetSurfaceDesc();
 	devInit.width = fenetre.GetSize().x;
 	devInit.height = fenetre.GetSize().y;
+	// La couche de validation vérifie chaque appel graphique et écrit les fautes au journal. Elle ralentit : jamais pour mesurer.
+	const bool validation = LireDrapeau(state, "--validation");
+	devInit.context.vulkan.validationLayers = devInit.context.vulkan.debugMessenger = validation;
+	devInit.context.dx11.debugDevice = validation;
 	NkIDevice *device = NkDeviceFactory::CreateAutoDetect(devInit);
 	if (device == nullptr) {
 		logger.Errorf("[VR42] aucune API graphique disponible\n");
@@ -466,23 +495,17 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] simulateur : latence %.1f ms, cadence annoncee %.1f Hz\n",
 				 (double)xd.simulator.latencySeconds * 1000.0, (double)xd.simulator.displayHz);
 
-	// Le son placé : un bruit rose en boucle, posé sur la télé 1. Repris de mon exercice 10 du sprint 14.
+	// Le son placé : un bip qui part du panneau du poste dont le temps payé est fini.
 	audio::AudioEngine &moteur = audio::AudioEngine::Instance();
 	const bool audioOk = moteur.Initialize();
-	audio::AudioSample bruit = audio::AudioGenerator::GenerateNoise(2.0f, audio::WaveformType::NOISE_PINK);
+	audio::AudioSample bip = audio::AudioGenerator::GenerateTone(880.f, 0.3f);
 	audio::VoiceParams vp;
-	vp.looping = true;
 	vp.source3d.positional = true;
-	const piece::Element *tele = piece::Trouver(salle, "tele1");
-	const NkVec3f source = tele != nullptr ? tele->centre : NkVec3f(0.f, 0.f, 0.f);
-	vp.source3d.position[0] = source.x;
-	vp.source3d.position[1] = source.y;
-	vp.source3d.position[2] = source.z;
 	vp.source3d.minDistance = 1.0f;
 	vp.source3d.maxDistance = 100.0f;
-	audio::AudioHandle voix = audioOk ? moteur.Play(bruit, vp) : audio::AudioHandle{};
-	logger.Infof("[VR42] son : moteur audio %s, source sur la tele 1 (%.2f, %.2f, %.2f)\n",
-				 audioOk ? "demarre" : "absent", source.x, source.y, source.z);
+	vp.fadeInTime = 0.01f; // sans ce petit fondu, le bip commence par un claquement
+	logger.Infof("[VR42] son : moteur audio %s, %llu postes avec un temps paye\n", audioOk ? "demarre" : "absent",
+				 (unsigned long long)postes.Size());
 
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
@@ -530,6 +553,7 @@ int nkmain(const NkEntryState &state) {
 		sourisPrise = tenir;
 	};
 	tenirSouris(true);
+	NkChrono chronoPostes;
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
@@ -555,6 +579,20 @@ int nkmain(const NkEntryState &state) {
 			if (sourisPrise) tenirSouris(false); // Windows n'annonce pas toujours la perte du focus dans ce cas
 			NkChrono::Sleep((int64)20);
 			continue;
+		}
+
+		// Le temps payé baisse avec l'horloge, pas avec le nombre d'images.
+		const float32 dt = (float32)(chronoPostes.Reset().ToMilliseconds() * 1e-3);
+		for (usize i = 0; i < postes.Size(); ++i) {
+			const bool fini = postes[i].reste <= 0.f;
+			const bool sonner = temps::Ecouler(postes[i], dt);
+			salle[postes[i].affiche].type = temps::TypeAffiche(postes[i]);
+			if (!fini && postes[i].reste <= 0.f) logger.Infof("[VR42] poste %s : temps paye fini\n", postes[i].nom.CStr());
+			if (!sonner || !audioOk) continue;
+			vp.source3d.position[0] = postes[i].centre.x;
+			vp.source3d.position[1] = postes[i].centre.y;
+			vp.source3d.position[2] = postes[i].centre.z;
+			moteur.Play(bip, vp);
 		}
 
 		bool vuesOk = false;
@@ -625,6 +663,13 @@ int nkmain(const NkEntryState &state) {
 						const piece::Element *appareil = interaction::Telecommander(salle, saisie);
 						if (appareil != nullptr)
 							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
+						// Main vide : le chrono du poste dont le panneau est en jaune.
+						for (usize i = 0; i < postes.Size() && saisie.tenu < 0; ++i) {
+							if (postes[i].affiche != saisie.appareil) continue;
+							temps::Appuyer(postes[i]);
+							logger.Infof("[VR42] poste %s : chrono %s, %s\n", postes[i].nom.CStr(), postes[i].lance ? "lance" : "arrete",
+										 temps::Ecrire(postes[i].reste).CStr());
+						}
 					}
 					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
 					// l'objet se poserait, vert s'il est permis, rouge sinon.
@@ -676,7 +721,9 @@ int nkmain(const NkEntryState &state) {
 									   { panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h });
 						if (metreVisible) DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
 						if (panneauPret)
-							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau);
+							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau, solides);
+						for (usize i = 0; i < postes.Size(); ++i)
+							EcrirePoste(rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], postes[i], solides);
 					} else
 						r2d->FillRect({ panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h },
 									  { 0.2f, 0.05f, 0.05f, 1.f });
