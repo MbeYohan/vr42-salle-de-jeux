@@ -5,6 +5,7 @@
 | src/piece | Yohan Mbe (22P005) | inventaire lu dans un fichier, salle dessinée aux cotes, mètre virtuel, sauvegarde de la pièce, docs/PIECE.md |
 | src/interaction | Kenne Takoudjou Franck Manuel (24P817) | saisie et pose des 5 objets, vérification de la pose, déplacement continu et saut, chemin tracé |
 | src/interface | partagé | temps payé et bips de chaque poste (Yohan Mbe), panneau lisible et son placé (Kenne Takoudjou Franck Manuel) |
+| src/etude | Yohan Mbe (22P005) | mode étude : chrono, collisions, objets mal posés, fichier de résultats |
 | src/main.cpp | Yohan Mbe (22P005) | boucle du simulateur, deux yeux et IPD réglable, temps d'image, prédiction active ou non |
 
 Répartition arrêtée le 13 décembre 2026.

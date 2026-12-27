@@ -4,13 +4,15 @@ Nous comparons deux modes de déplacement, le déplacement continu et le saut, s
 
 Ce protocole est commité avant la première passation. Nous ne le modifions plus ensuite. Une erreur découverte pendant les passations s'écrit dans docs/ETUDE.md, comme erreur, sans retoucher ce fichier. Le hash du commit de ce protocole sera noté dans docs/ETUDE.md.
 
+Version précisée le 27 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai et le compte des collisions.
+
 ## Ce que nous cherchons à savoir
 
 Avec quel mode une personne qui n'a jamais utilisé l'application prépare-t-elle les postes de la salle le plus vite, avec le moins de collisions et d'erreurs de pose, et le moins d'inconfort ?
 
 ## Les deux modes
 
-Déplacement continu : la personne glisse dans la salle au clavier (Z avant, S arrière, Q et D sur les côtés), à vitesse constante, et tourne la tête à la souris.
+Déplacement continu : la personne glisse dans la salle au clavier (Z avant, S arrière, Q et D sur les côtés), à vitesse constante (2.5 m/s, la touche Maj est sans effet), et tourne la tête à la souris.
 
 Saut : la personne vise un point du sol et y apparaît d'un coup, sans glisser. Elle tourne la tête à la souris.
 
@@ -38,6 +40,17 @@ Ordre des modes : P1, P3 et P5 commencent par le continu. P2, P4 et P6 commencen
 
 Même départ pour chaque essai : debout à l'entrée de la salle, tourné vers l'intérieur, tout le matériel rangé à sa place d'origine. La salle et la place du matériel sont les mêmes à chaque essai.
 
+La tâche : 4 manettes PS5 sont dans le tiroir du comptoir. Leurs 4 places sont marquées en bleu, 2 sous la télé 1 et 2 sous la télé 2. N'importe quelle manette va à n'importe quelle place.
+
+Les commandes, dans l'ordre des étapes :
+
+```
+.\Build\Bin\Release-Windows\VR42\VR42.exe --entrainement
+.\Build\Bin\Release-Windows\VR42\VR42.exe --etude P1 --essai 1 --mode continu
+```
+
+L'entraînement se ferme seul après 1 minute. L'essai se ferme seul 3 secondes après la fin, sur un son aigu.
+
 ## La consigne, lue mot pour mot
 
 « Tu es dans une salle de jeux qui va ouvrir. Le matériel des postes est rangé dans la salle. Ton travail : prendre chaque objet là où il est rangé et le poser à sa place, à son poste. Le chrono démarre quand tu bouges pour la première fois et s'arrête quand le dernier objet est posé. Va aussi vite que tu peux, sans te presser au point de mal poser. Tu peux arrêter à tout moment si tu ne te sens pas bien. »
@@ -49,22 +62,22 @@ Pendant l'essai, nous ne parlons pas, sauf pour répéter la consigne si la pers
 ## Ce que nous mesurons
 
 Le programme mesure, pour chaque essai :
-- le temps, en secondes, du premier mouvement à la pose du dernier objet ;
-- le nombre de collisions : chaque déplacement refusé par un obstacle compte une fois ;
-- le nombre d'objets mal posés à la fin : hors de la tolérance de leur emplacement, ou posés au mauvais poste ;
+- le temps, en secondes, du premier pas à la pose de la dernière manette. Tourner la tête ne lance pas le chrono. L'essai est fini quand les 4 manettes reposent sur une étagère de télé, bien ou mal placées. Une manette posée au sol ne compte pas comme posée ;
+- le nombre de collisions : un contact avec un obstacle compte une fois, même si la personne reste appuyée contre lui. Il est fini après 0.3 seconde sans pas refusé ;
+- le nombre d'objets mal posés à la fin : à plus de 5 cm de toute place marquée, ou posés au mauvais poste ;
 - le chemin : la position de la tête au sol, horodatée, à chaque image ; la distance parcourue s'en déduit ;
 - le nombre de sauts, pour le mode saut.
 
 Nous notons à la main, pour chaque essai :
 - la note d'inconfort de la personne, de 0 (aucun) à 10 (je veux arrêter), à la question « Sur 10, à quel point tu t'es senti mal pendant ce déplacement ? » ;
-- un abandon : la personne arrête, ou l'essai dépasse 10 minutes ;
+- l'abandon est écrit par le programme : la fenêtre fermée avant la fin, ou 10 minutes dépassées. Nous notons pourquoi ;
 - ce que la personne dit spontanément, tel quel ;
 - qui de nous deux a mené la passation.
 
 ## Les données
 
 Toutes les données brutes vont dans le dossier etude/ du dépôt, telles quelles, fautes comprises, jamais lissées :
-- etude/essais.csv : une ligne par essai (personne, rang de l'essai, mode, temps, collisions, objets mal posés, distance, sauts, abandon, inconfort) ;
+- etude/essais.csv : une ligne par essai (personne, rang de l'essai, mode, temps, collisions, objets mal posés, distance, sauts, abandon, image médiane, images lentes, inconfort). Le programme écrit la ligne, nous ajoutons l'inconfort à la main. Si le fichier est ouvert ailleurs, la ligne va dans etude/essais-secours.csv ;
 - etude/chemins/ : un fichier de positions horodatées par essai ;
 - etude/personnes.csv : les renseignements notés avant chaque passation ;
 - etude/notes.md : ce que la personne a dit et ce qui s'est passé d'inattendu.
