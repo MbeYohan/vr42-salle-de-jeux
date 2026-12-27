@@ -50,6 +50,17 @@ with workspace("VR42", location="."):
         user3d()
         with filter("system:Windows"):
             usetoolchain("llvm-mingw")
+    # Le test de la sauvegarde, sans fenêtre, sur la vraie salle.
+    with project("TestSauvegarde"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/sauvegarde_test.cpp", "src/piece/piece.cpp", "src/piece/sauvegarde.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
     # Le test des calculs du panneau lisible et du son placé (src/interface/panneau.h et son.h).
     with project("TestInterface"):
         consoleapp()

@@ -15,3 +15,4 @@ kits/
 *.mp4
 *.mov
 logs/
+data/arrangement.json*
