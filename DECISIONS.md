@@ -115,3 +115,19 @@ Au-dessus de chaque poste, un panneau donne le temps payé : 15 min pour une Pla
 Ce qui peut mentir : le texte est peint par-dessus l'image, il se lirait donc à travers les murs. Le programme ne l'écrit que si les deux bouts du panneau sont visibles depuis l'oeil. Les barres des cages ne comptent pas : le texte du poste 4 peut passer devant une barre.
 
 ![À gauche, le chrono du poste 1 vient d'être lancé, le poste 2 est arrêté. Au milieu, le poste 4 et ses volants. À droite, le tabouret derrière le comptoir](docs/images/temps-et-details.png)
+
+### Garder la salle dans un JSON avec une empreinte
+
+Choix : F5 écrit la place des 6 objets et la liste des appareils allumés dans data/arrangement.json. F9 les remet. Le fichier contient aussi une empreinte, un nombre calculé sur toute la salle. Je l'ai décidé le 27 décembre.
+
+Option A : réécrire data/salle.txt avec les nouvelles places. Un seul fichier, mais on perd les cotes du relevé dès qu'on déplace une manette.
+
+Option B : un second fichier, qui ne contient que ce qui bouge. La salle mesurée reste intacte.
+
+Raison : avec l'option B, le relevé et le jeu ne se mélangent pas. J'ai pris le JSON du kit (NKSerialization) et pas son format binaire, parce qu'on peut l'ouvrir et le lire. Les nombres sont écrits avec 17 chiffres : l'écart après rechargement est de 0.000e+00 m.
+
+Si le fichier est abîmé, le programme garde la salle actuelle, joue un son grave et écrit la raison au journal. Tout se fait sur une copie, qui ne remplace la salle que si son empreinte est la bonne. L'écriture passe par un fichier provisoire, renommé à la fin : si le programme s'arrête pendant qu'il écrit, l'ancienne sauvegarde n'est pas abîmée.
+
+Ce qui peut mentir : un fichier lisible mais faux. Un seul chiffre changé reste du JSON correct et place une manette ailleurs. `TestSauvegarde` remplace un à un 595 caractères du fichier. Sans l'empreinte, 100 de ces fichiers donnaient une mauvaise salle sans rien dire. Avec elle, aucun. Le prix : corriger une cote dans data/salle.txt rend les anciennes sauvegardes inutilisables, et on ne peut pas modifier le fichier à la main.
+
+Le programme ne recharge rien tout seul au démarrage. Pour l'étude, chaque personne doit commencer avec la même salle. Les chronos des postes et la place du joueur ne sont pas gardés.

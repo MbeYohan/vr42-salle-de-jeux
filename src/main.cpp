@@ -42,6 +42,7 @@
 #include "interface/temps.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
+#include "piece/sauvegarde.h"
 
 using namespace nkentseu;
 using namespace nkentseu::renderer;
@@ -116,6 +117,7 @@ namespace {
 
 	// Où l'on se tient au départ : dans la porte d'entrée, face à la salle PlayStation. Le simulateur place la
 	// tête en (0, 1.7, 0) : on ajoute ce décalage à sa première position.
+	const char *const kArrangement = "data/arrangement.json"; // écrit par F5, relu par F9
 	const NkVec3f kDepart = { -4.27f, 0.f, 2.9f };
 
 	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
@@ -504,6 +506,10 @@ int nkmain(const NkEntryState &state) {
 	vp.source3d.minDistance = 1.0f;
 	vp.source3d.maxDistance = 100.0f;
 	vp.fadeInTime = 0.01f; // sans ce petit fondu, le bip commence par un claquement
+	// La réponse à F5 et F9, sans place dans la salle : aigu si c'est fait, grave si c'est refusé.
+	audio::AudioSample aigu = audio::AudioGenerator::GenerateTone(1320.f, 0.15f), grave = audio::AudioGenerator::GenerateTone(220.f, 0.4f);
+	audio::VoiceParams reponse;
+	reponse.fadeInTime = 0.01f;
 	logger.Infof("[VR42] son : moteur audio %s, %llu postes avec un temps paye\n", audioOk ? "demarre" : "absent",
 				 (unsigned long long)postes.Size());
 
@@ -562,6 +568,20 @@ int nkmain(const NkEntryState &state) {
 			if (auto *touche = ev->As<NkKeyPressEvent>()) {
 				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
 				if (touche->GetKey() == NkKey::NK_ESCAPE) tenirSouris(false);
+				if (touche->GetKey() == NkKey::NK_F5 || touche->GetKey() == NkKey::NK_F9) {
+					bool fait = false;
+					if (touche->GetKey() == NkKey::NK_F9) {
+						fait = piece::Recharger(kArrangement, salle);
+						if (fait) saisie = interaction::Saisie{}; // la main se vide : l'objet tenu est retourné à sa place
+						if (fait) logger.Infof("[VR42] sauvegarde : %s recharge\n", kArrangement);
+					} else if (saisie.tenu >= 0) logger.Infof("[VR42] sauvegarde : pose d'abord ce que tu tiens\n");
+					else {
+						fait = piece::Enregistrer(kArrangement, salle);
+						logger.Infof("[VR42] sauvegarde : %s %s\n", kArrangement, fait ? "enregistre" : "impossible a ecrire");
+					}
+					remplies = interaction::CompterPlaces(salle, saisie);
+					if (audioOk) moteur.Play(fait ? aigu : grave, reponse);
+				}
 			}
 			if (ev->As<NkWindowFocusLostEvent>() != nullptr) tenirSouris(false); // Alt+Tab, ou une autre fenêtre devant
 			if (ev->As<NkMouseButtonPressEvent>() != nullptr) tenirSouris(true);
