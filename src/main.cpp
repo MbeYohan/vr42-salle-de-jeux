@@ -3,8 +3,8 @@
 //
 // Chaque image :
 //   1. NKXR : WaitFrame, BeginFrame, LocateViews (la pose et le champ de vision de chaque oeil) ;
-//   2. NKRenderer : pour chaque oeil, un sol en grille et un cube en fil de fer, projetés avec la pose
-//      de l'oeil, dessinés en 2D dans sa moitié de fenêtre ;
+//   2. NKRenderer : pour chaque oeil, la salle de data/salle.txt en 3D (src/piece/rendu.cpp), avec la
+//      pose de l'oeil, montrée dans sa moitié de fenêtre, puis le panneau en 2D par-dessus ;
 //   3. NKXR : EndFrame.
 // À la fermeture, le journal donne le temps d'image : moyenne, médiane, centile 99, pire image, images lentes.
 //
@@ -12,12 +12,15 @@
 //   --ipd M      écart interpupillaire en mètres (défaut 0.063)
 //   --images N   s'arrête seul après N images
 //   --sans-prediction   dessine avec la pose de maintenant au lieu de la pose prédite
+//   --metre      montre le mètre virtuel dès le départ (sinon, touche M)
+//   --pbr        calcule la lumière à chaque pixel au lieu de la lumière peinte (pour mesurer son coût)
 // Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
 
 #include "NKWindow/NKMain.h"
 #include "NKWindow/Core/NkWindow.h"
 #include "NKWindow/Core/NkWindowConfig.h"
 #include "NKEvent/NkEventSystem.h"
+#include "NKEvent/NkKeyboardEvent.h"
 #include "NKEvent/NkWindowEvent.h"
 #include "NKLogger/NkLog.h"
 #include "NKMath/NkFunctions.h"
@@ -27,11 +30,17 @@
 
 #include "NKRHI/Core/NkDeviceFactory.h"
 #include "NKRenderer/NkRenderer.h"
+#include "NKRenderer/Tools/Offscreen/NkOffscreenTarget.h"
 #include "NKRenderer/Tools/Render2D/NkRender2D.h"
 #include "NKRenderer/Tools/Text/NkTextRenderer.h"
 
 #include "NKAudio/NkAudio.h"
 #include "NKXR/NKXR.h"
+
+#include "interaction/deplacement.h"
+#include "interaction/saisie.h"
+#include "piece/piece.h"
+#include "piece/rendu.h"
 
 using namespace nkentseu;
 using namespace nkentseu::renderer;
@@ -104,27 +113,23 @@ namespace {
 		if (CouperAuPanneau(p, ea, eb)) r2d->DrawLine(ea, eb, couleur, 2.f);
 	}
 
-	// Ce que voit un oeil : une grille au sol et un cube d'un mètre, à trois mètres devant.
-	void DessinerOeil(NkRender2D *r2d, const nkxr::NkXrView &vue, const Panneau &p) {
-		r2d->FillRect({ p.x, p.y, p.l, p.h }, { 0.06f, 0.07f, 0.10f, 1.f });
-		const NkVec4f grille = { 0.30f, 0.32f, 0.38f, 1.f };
-		for (int32 i = -4; i <= 4; ++i) {
-			const float32 k = (float32)i;
-			Segment(r2d, vue, p, { k, 0.f, -8.f }, { k, 0.f, 0.f }, grille);
-			Segment(r2d, vue, p, { -4.f, 0.f, k - 4.f }, { 4.f, 0.f, k - 4.f }, grille);
-		}
-		const NkVec4f orange = { 0.95f, 0.60f, 0.20f, 1.f };
-		const float32 x0 = -0.5f, x1 = 0.5f, y0 = 0.f, y1 = 1.f, z0 = -3.5f, z1 = -2.5f;
-		const NkVec3f c[8] = { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 },
-							   { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } };
-		const int32 aretes[12][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 }, { 4, 5 }, { 5, 6 },
-									  { 6, 7 }, { 7, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
-		for (int32 a = 0; a < 12; ++a) Segment(r2d, vue, p, c[aretes[a][0]], c[aretes[a][1]], orange);
-		r2d->DrawRect({ p.x, p.y, p.l, p.h }, { 0.5f, 0.5f, 0.55f, 1.f }, 1.f);
-	}
+	// Où l'on se tient au départ : dans la porte d'entrée, face à la salle PlayStation. Le simulateur place la
+	// tête en (0, 1.7, 0) : on ajoute ce décalage à sa première position.
+	const NkVec3f kDepart = { -4.27f, 0.f, 2.9f };
+
+	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
+	const piece::Cote kCotes[] = {
+		{ "comptoir", "mur_fenetre", 'x', 0.54f },
+		{ "mur_comptoir", "muret_arche", 'x', 3.03f },
+		{ "mur_fenetre", "montant_simu_1", 'x', 8.98f },
+		{ "tele1", "tele2", 'x', 0.91f },
+		{ "poste1", "mur_tele3", 'x', 0.80f },
+		{ "poste1", "poste3", 'z', 0.70f },
+	};
+	constexpr float32 kTolerance = 0.02f; // la scène doit être juste à 2 cm
 
 	// Le panneau de consignes, ancré dans la salle : il reste à sa place quand la tête tourne.
-	constexpr float32 kPanneauX = -0.6f, kPanneauY = 1.7f, kPanneauZ = -1.5f; // centre, en mètres
+	constexpr float32 kPanneauX = -4.27f, kPanneauY = 2.2f, kPanneauZ = 1.4f; // centre, en mètres : à 1.5 m du départ, au-dessus de la vue
 	constexpr float32 kDistanceLecture = 1.5f; // la distance pour laquelle on choisit la taille des lettres
 	constexpr float32 kPixelsVises = 24.f;     // le cours : une lettre se lit sans effort à partir de 20 pixels
 	constexpr float32 kMarge = 0.03f;          // entre le texte et le bord du panneau, en mètres
@@ -259,6 +264,33 @@ void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau
 		}
 	}
 
+	// Le mètre virtuel : un trait jaune entre deux éléments, avec sa longueur en cm écrite au milieu.
+	void DessinerMetres(NkRender2D *r2d, NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau &p,
+						const NkVector<piece::Element> &salle) {
+		for (const piece::Cote &cote : kCotes) {
+			NkVec3f a, b;
+			if (!piece::Mesurer(salle, cote, a, b)) continue;
+			Segment(r2d, vue, p, a, b, { 1.f, 0.9f, 0.1f, 1.f });
+			const NkString cm = NkString::Format("%.0f cm", a.Distance(b) * 100.f);
+			const NkVec3f milieu = (a + b) * 0.5f;
+			EcrireLigne(texte, vue, p, { milieu.x, milieu.y + 0.05f, milieu.z }, cm.CStr(), 0.15f);
+		}
+	}
+
+	// Écrit dans le journal, pour chaque cote, la valeur du ruban, celle de la scène et leur écart.
+	void VerifierCotes(const NkVector<piece::Element> &salle) {
+		for (const piece::Cote &cote : kCotes) {
+			NkVec3f a, b;
+			if (!piece::Mesurer(salle, cote, a, b)) {
+				logger.Errorf("[VR42] metre : %s ou %s absent de la salle\n", cote.a, cote.b);
+				continue;
+			}
+			const float32 scene = a.Distance(b), ecart = math::NkFabs(scene - cote.releve);
+			logger.Infof("[VR42] metre : %s - %s : ruban %.3f m, scene %.3f m, ecart %.3e m, %s\n", cote.a, cote.b,
+						 cote.releve, scene, ecart, ecart <= kTolerance ? "juste a 2 cm" : "FAUX");
+		}
+	}
+
 	// Les premières images compilent les nuanceurs et créent les pipelines : elles ne disent rien du
 	// régime normal. On les écarte des statistiques.
 	constexpr usize kChauffe = 30;
@@ -359,8 +391,23 @@ int nkmain(const NkEntryState &state) {
 	gSansCache = sansCache;
 	const uint32 nbYeux = unOeil ? 1u : (uint32)nkxr::NK_XR_EYE_COUNT;
 
+	bool metreVisible = LireDrapeau(state, "--metre");
+	const bool pbr = LireDrapeau(state, "--pbr");
+	NkVector<piece::Element> salle;
+	if (!piece::Charger("data/salle.txt", salle)) return 6;
+	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
+	VerifierCotes(salle);
+	const NkVector<piece::Obstacle> obstacles = piece::Obstacles(salle);
+	logger.Infof("[VR42] deplacement : %llu obstacles\n", (unsigned long long)obstacles.Size());
+	if (!interaction::PositionLibre(obstacles, kDepart))
+		logger.Errorf("[VR42] deplacement : le depart est dans un obstacle, le joueur ne pourra pas bouger\n");
+
+	const NkVector<piece::Element> solides = piece::Solides(salle);
+	interaction::Saisie saisie;
+	int32 remplies = interaction::CompterPlaces(salle, saisie);
+
 	NkWindowConfig cfg;
-	cfg.title = "VR-42 (simulateur NKXR)";
+	cfg.title = "VR-42 (simulateur NKXR) - Echap libere la souris, un clic la reprend";
 	cfg.width = 1600; // assez de pixels par oeil pour qu'un panneau lisible garde une taille raisonnable
 	cfg.height = 800;
 	cfg.centered = true;
@@ -382,6 +429,17 @@ int nkmain(const NkEntryState &state) {
 		logger.Errorf("[VR42] la session XR a ete refusee\n");
 		return 2;
 	}
+
+	// La main droite : où elle est et ce qu'elle montre, et le bouton pour attraper (clic droit dans le simulateur).
+	nkxr::NkXrActionSet actions;
+	const nkxr::NkXrActionHandle viser = actions.CreateAction(
+		{ "viser", nkxr::NkXrActionType::NK_XR_ACTION_POSE, nkxr::NkXrActionUsage::NK_XR_USAGE_AIM_POSE });
+	const nkxr::NkXrActionHandle attraper = actions.CreateAction(
+		{ "attraper", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_GRAB });
+	const nkxr::NkXrActionHandle appuyer = actions.CreateAction( // clic gauche : le bouton d'une télécommande
+		{ "appuyer", nkxr::NkXrActionType::NK_XR_ACTION_BOOL, nkxr::NkXrActionUsage::NK_XR_USAGE_SELECT });
+	if (!session->AttachActionSet(actions)) logger.Errorf("[VR42] les actions de la main ont ete refusees\n");
+	NkVector<piece::Element> reperes; // ce que la main montre, dessiné par-dessus la salle
 
 	NkDeviceInitInfo devInit{};
 	devInit.surface = fenetre.GetSurfaceDesc();
@@ -408,26 +466,36 @@ int nkmain(const NkEntryState &state) {
 	logger.Infof("[VR42] simulateur : latence %.1f ms, cadence annoncee %.1f Hz\n",
 				 (double)xd.simulator.latencySeconds * 1000.0, (double)xd.simulator.displayHz);
 
-	// Le son placé : un bruit rose en boucle, posé au centre du cube. Repris de mon exercice 10 du sprint 14.
+	// Le son placé : un bruit rose en boucle, posé sur la télé 1. Repris de mon exercice 10 du sprint 14.
 	audio::AudioEngine &moteur = audio::AudioEngine::Instance();
 	const bool audioOk = moteur.Initialize();
 	audio::AudioSample bruit = audio::AudioGenerator::GenerateNoise(2.0f, audio::WaveformType::NOISE_PINK);
 	audio::VoiceParams vp;
 	vp.looping = true;
 	vp.source3d.positional = true;
-	vp.source3d.position[0] = 0.f;
-	vp.source3d.position[1] = 0.5f;
-	vp.source3d.position[2] = -3.f;
+	const piece::Element *tele = piece::Trouver(salle, "tele1");
+	const NkVec3f source = tele != nullptr ? tele->centre : NkVec3f(0.f, 0.f, 0.f);
+	vp.source3d.position[0] = source.x;
+	vp.source3d.position[1] = source.y;
+	vp.source3d.position[2] = source.z;
 	vp.source3d.minDistance = 1.0f;
 	vp.source3d.maxDistance = 100.0f;
 	audio::AudioHandle voix = audioOk ? moteur.Play(bruit, vp) : audio::AudioHandle{};
-	logger.Infof("[VR42] son : moteur audio %s, source au centre du cube (0.0, 0.5, -3.0)\n",
-				 audioOk ? "demarre" : "absent");
+	logger.Infof("[VR42] son : moteur audio %s, source sur la tele 1 (%.2f, %.2f, %.2f)\n",
+				 audioOk ? "demarre" : "absent", source.x, source.y, source.z);
 
 	const float32 demi = (float32)devInit.width * 0.5f;
 	const Panneau panneaux[nkxr::NK_XR_EYE_COUNT] = { { 0.f, 0.f, demi, (float32)devInit.height },
 													  { demi, 0.f, demi, (float32)devInit.height } };
 	nkxr::NkXrView vues[nkxr::NK_XR_EYE_COUNT];
+	piece::Oeil yeux[nkxr::NK_XR_EYE_COUNT];
+	const char *const nomsYeux[nkxr::NK_XR_EYE_COUNT] = { "oeil_gauche", "oeil_droit" };
+	for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
+		if (piece::CreerOeil(device, rEcran, devInit.width / 2, devInit.height, nomsYeux[oeil], pbr, yeux[oeil]))
+			continue;
+		logger.Errorf("[VR42] le moteur 3D de %s a ete refuse\n", nomsYeux[oeil]);
+		return 7;
+	}
 	uint64 image = 0, vuesLocalisees = 0;
 	float32 ecartMax = 0.f; // le plus grand écart vu entre l'IPD demandé et la distance réelle des deux yeux
 	NkVector<float64> tempsImage;  // durée de chaque image, en ms, d'un tour de boucle au suivant
@@ -446,12 +514,33 @@ int nkmain(const NkEntryState &state) {
 	TaillePanneau taillePanneau{};
 	bool panneauPret = false;
 	usize prochaine = 0; // la plus ancienne prédiction pas encore jugée
+	// Le simulateur avance la tête sans connaître la salle. corps est la place du joueur dans la salle : il reprend
+	// chaque pas de la tête, sauf ce qu'un obstacle refuse.
+	NkVec3f corps, tetePrecedente;
+	float32 distanceDemandee = 0.f, distanceParcourue = 0.f;
 	NkVector<float64> erreurAvec, erreurSans, avance, retard; // degrés, degrés, ms, ms
+	// La tête suit la souris : si le curseur sort de la fenêtre, un clic ouvre une autre application. On l'enferme donc
+	// dans la fenêtre et on le cache. Pas pendant une mesure automatique (--images), qui n'a pas besoin de la souris.
+	bool sourisPrise = false;
+	const auto tenirSouris = [&](bool tenir) {
+		if (imagesMax != 0) return;
+		fenetre.ClipMouseToClient(tenir);
+		// ShowMouse compte les appels : cacher deux fois demanderait de montrer deux fois. On ne l'appelle qu'au changement.
+		if (tenir != sourisPrise) fenetre.ShowMouse(!tenir);
+		sourisPrise = tenir;
+	};
+	tenirSouris(true);
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
 		while (NkEvents().PollEvent(ev)) {
 			if (ev->As<NkWindowCloseEvent>() != nullptr) tourne = false;
+			if (auto *touche = ev->As<NkKeyPressEvent>()) {
+				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
+				if (touche->GetKey() == NkKey::NK_ESCAPE) tenirSouris(false);
+			}
+			if (ev->As<NkWindowFocusLostEvent>() != nullptr) tenirSouris(false); // Alt+Tab, ou une autre fenêtre devant
+			if (ev->As<NkMouseButtonPressEvent>() != nullptr) tenirSouris(true);
 		}
 		nkxr::NkXrEvent xe;
 		while (session->PollEvent(xe)) {
@@ -460,6 +549,13 @@ int nkmain(const NkEntryState &state) {
 				session->Begin();
 		}
 		if (!tourne) break;
+		// Une fenêtre réduite a une taille de 0. Demander à Vulkan une image de cette taille fait planter le pilote : on
+		// attend sans dessiner.
+		if (fenetre.IsMinimized()) {
+			if (sourisPrise) tenirSouris(false); // Windows n'annonce pas toujours la perte du focus dans ce cas
+			NkChrono::Sleep((int64)20);
+			continue;
+		}
 
 		bool vuesOk = false;
 		nkxr::NkXrFrameState fs;
@@ -484,8 +580,64 @@ int nkmain(const NkEntryState &state) {
 				}
 				enAttente.PushBack({ fs.predictedDisplayTime, vuesPredites[0].orientation, vuesMaintenant[0].orientation });
 				avance.PushBack((float64)(fs.predictedDisplayTime - maintenant) * 1e-6);
+				// Le pas vient de la pose de maintenant. La position prédite est 3.5 cm devant quand on marche (2.5 m/s
+				// pendant 13.9 ms) : elle reculerait d'un coup à l'arrêt. La rotation, elle, reste prédite.
+				const NkVec3f tete = (vuesMaintenant[0].position + vuesMaintenant[1].position) * 0.5f;
+				if (vuesLocalisees == 0) corps = tete + kDepart;
+				else {
+					const NkVec3f avant = corps, pas = tete - tetePrecedente;
+					corps = interaction::Avancer(obstacles, corps, pas);
+					distanceDemandee += pas.Len();
+					distanceParcourue += avant.Distance(corps);
+				}
+				tetePrecedente = tete;
 				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil)
 					vues[oeil] = sansPrediction ? vuesMaintenant[oeil] : vuesPredites[oeil];
+				// Chaque oeil garde sa place par rapport au milieu des deux, et ce milieu est posé sur le corps.
+				const NkVec3f decalage = corps - (vues[0].position + vues[1].position) * 0.5f;
+				vues[0].position = vues[0].position + decalage;
+				vues[1].position = vues[1].position + decalage;
+
+				// La main suit le même décalage que les yeux, et la même pose, prédite ou non.
+				nkxr::NkXrPose main;
+				reperes.Clear();
+				if (session->SyncActions() &&
+					session->LocateActionPose(viser, scene, sansPrediction ? maintenant : fs.predictedDisplayTime, main)) {
+					const NkVec3f place = main.position + decalage, direction = main.orientation * NkVec3f(0.f, 0.f, -1.f);
+					interaction::Viser(solides, salle, corps, place, direction, saisie);
+					nkxr::NkXrActionStateBool bouton;
+					const int32 avant = saisie.tenu; // changed et current : l'instant où on appuie, pas tant qu'on tient
+					if (session->GetActionStateBool(attraper, bouton) && bouton.changed && bouton.current) {
+						if (!interaction::Cliquer(salle, saisie))
+							logger.Infof("[VR42] saisie : %s\n", avant < 0 ? "rien a prendre ici" : "pose refusee ici");
+						else if (avant < 0) logger.Infof("[VR42] saisie : %s prise\n", salle[saisie.tenu].nom.CStr());
+						else if (salle[avant].type != "manette") logger.Infof("[VR42] saisie : %s posee\n", salle[avant].nom.CStr());
+						else {
+							const piece::Element &m = salle[avant];
+							const float32 ecart = interaction::EcartPlace(salle, m);
+							logger.Infof("[VR42] saisie : %s posee en (%.3f, %.3f, %.3f), a %.3e m d'une place, %s\n", m.nom.CStr(),
+										 m.centre.x, m.centre.y, m.centre.z, ecart,
+										 ecart <= interaction::kTolerancePose ? "bien posee" : "MAL POSEE");
+						}
+						remplies = interaction::CompterPlaces(salle, saisie);
+					}
+					if (session->GetActionStateBool(appuyer, bouton) && bouton.changed && bouton.current) {
+						const piece::Element *appareil = interaction::Telecommander(salle, saisie);
+						if (appareil != nullptr)
+							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
+					}
+					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
+					// l'objet se poserait, vert s'il est permis, rouge sinon.
+					if (saisie.tenu >= 0) {
+						const NkVec3f t = salle[saisie.tenu].taille;
+						if (saisie.accroche) // debout sur son support : hauteur et longueur échangées
+							reperes.PushBack({ "pose_permise", "repere", saisie.arrivee, { t.x, t.z, t.y } });
+						else
+							reperes.PushBack({ saisie.permis ? "pose_permise" : "pose_refusee", "repere",
+											   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
+					} else if (saisie.vise < 0 && saisie.touche)
+						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
+				}
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -519,7 +671,10 @@ int nkmain(const NkEntryState &state) {
 			if (auto *r2d = rEcran->GetRender2D()) {
 				for (uint32 oeil = 0; oeil < nbYeux; ++oeil) {
 					if (vuesOk) {
-						DessinerOeil(r2d, vues[oeil], panneaux[oeil]);
+						piece::DessinerSalle(yeux[oeil], rEcran->GetCmd(), vues[oeil], salle, reperes);
+						r2d->DrawImage(yeux[oeil].image->GetColorResult(),
+									   { panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h });
+						if (metreVisible) DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
 						if (panneauPret)
 							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau);
 					} else
@@ -547,9 +702,20 @@ int nkmain(const NkEntryState &state) {
 		if (imagesMax != 0 && image >= imagesMax) tourne = false;
 	}
 
+	tenirSouris(false); // sinon le curseur pourrait rester enfermé après la fin du programme
+
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
 				 (unsigned long long)vuesLocalisees);
 	logger.Infof("[VR42] ecart max entre IPD demande et distance des yeux : %.3e m\n", (double)ecartMax);
+	logger.Infof("[VR42] deplacement : %.2f m demandes, %.2f m parcourus, arrivee en (%.2f, %.2f, %.2f), place %s\n",
+				 distanceDemandee, distanceParcourue, corps.x, corps.y, corps.z,
+				 interaction::PositionLibre(obstacles, corps) ? "libre" : "INTERDITE");
+	int32 teles = 0, clims = 0;
+	for (usize i = 0; i < salle.Size(); ++i) {
+		if (salle[i].type == "tele_allume") ++teles;
+		if (salle[i].type == "climatiseur_allume") ++clims;
+	}
+	logger.Infof("[VR42] ouverture : %d manettes en place, %d teles et %d climatiseurs en marche\n", remplies, teles, clims);
 	AfficherTemps("temps d'image", tempsImage);
 	AfficherTemps("temps de travail (sans l'attente de l'ecran)", tempsTravail);
 	AfficherTemps("temps de dessin seul", tempsDessin);
@@ -570,6 +736,7 @@ int nkmain(const NkEntryState &state) {
 	AfficherErreur("sans prediction", erreurSans);
 	if (audioOk) moteur.Shutdown();
 	nkxr::NkXrSession::Destroy(session);
+	for (uint32 oeil = 0; oeil < nbYeux; ++oeil) NkRenderer::Destroy(yeux[oeil].moteur);
 	NkRenderer::Destroy(rEcran);
 	NkDeviceFactory::Destroy(device);
 	return vuesLocalisees > 0 ? 0 : 5;

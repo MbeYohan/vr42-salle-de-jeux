@@ -16,3 +16,26 @@ with workspace("VR42", location="."):
         # et l'édition de liens échoue (« duplicate symbol: std::__1::bad_function_call »).
         with filter("system:Windows"):
             usetoolchain("llvm-mingw")
+    # Le test du déplacement, sans fenêtre, sur la vraie salle.
+    with project("TestDeplacement"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/deplacement_test.cpp", "src/piece/piece.cpp", "src/interaction/deplacement.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
+    # Le test de la saisie, sans fenêtre, sur la vraie salle.
+    with project("TestSaisie"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/saisie_test.cpp", "src/piece/piece.cpp", "src/interaction/deplacement.cpp",
+               "src/interaction/saisie.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")

@@ -42,4 +42,58 @@ Option B : partir des pixels voulus. Pour un petit angle, pixels = hauteur / dis
 
 Raison : l'option B garde le panneau lisible sur l'écran où il est vraiment regardé. 24 pixels laissent une marge au-dessus du seuil de 20 du cours. Le prix : avec peu de pixels par degré, les lettres sont grandes et le panneau large (0.99 x 0.30 m pour deux lignes courtes). J'ai donc réduit le texte et agrandi la fenêtre. Sur un vrai casque à 20 pixels par degré, le même calcul rendrait des lettres deux fois plus petites, sans toucher au code.
 
-Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'image. Vers les bords, l'angle d'un pixel change, et une lettre au bord de la vue n'a pas exactement 24 pixels.
+Ce qui peut mentir : le calcul utilise les pixels par degré au centre de l'image. Vers les bords, l'angle d'un pixel change, et une lettre au bord de la vue n'a plus tout à fait 24 pixels.
+
+## Semaine 4 (21 au 27 décembre 2026)
+
+### Construire la salle avec des cotes estimées, sans attendre une seconde visite
+
+Choix : la salle est construite maintenant, avec les cotes mesurées et, là où il en manque, des positions estimées sur photo. Chaque cote dit d'où elle vient dans docs/PIECE.md. Je l'ai décidé le 26 décembre.
+
+Problème : je suis revenu de la game zone avec les murs et la taille des meubles, mais sans certaines positions, comme la distance des fauteuils aux télés. Deux chaînes de cotes du hall se contredisaient aussi, 898 contre 1029 : les photos ont montré ensuite un muret compté deux fois et un mur de 39 d'épaisseur.
+
+Option A : attendre de retourner mesurer avant de coder. C'est ce que j'avais choisi à la semaine 2. La scène serait juste du premier coup, mais la pièce aux cotes a déjà 3 semaines de retard, et le déplacement et les objets l'attendent.
+
+Option B : construire avec les valeurs disponibles, dans un fichier séparé du programme, et marquer celles qui sont estimées.
+
+Raison : avec l'option B, une cote reprise au ruban change un nombre dans data/salle.txt, sans recompiler. Les murs, les télés et le comptoir sont là pour tester le déplacement. Le prix : les positions estimées sont justes à 10 cm près environ, alors que la scène doit l'être à 2 cm. Tant qu'elles ne sont pas reprises, je ne peux pas dire que toute la salle respecte la tolérance.
+
+Ce qui peut mentir : le mètre virtuel compare la scène au relevé. Sur 6 cotes mesurées, il écrit « juste a 2 cm ». Il ne dit rien des positions estimées, parce qu'il n'y a pas de valeur au ruban pour les juger.
+
+### Arrêter le joueur avec des rectangles au sol, sans NKCollision
+
+Choix : chaque mur, meuble, fauteuil et barre de cage devient un rectangle vu de dessus. Le joueur est un cercle de 20 cm de rayon. La fonction `PositionLibre` refuse une place si le cercle touche un rectangle. Je l'ai décidé le 26 décembre.
+
+Problème : le simulateur avance la tête sans connaître la salle. On traversait les murs, le comptoir et les fauteuils.
+
+Option A : le kit NKCollision, avec ses formes en 3D et son monde de collision. Il gère des formes tournées et des objets qui bougent. Il n'est pas dans le kit R3D, il faudrait une dépendance de plus.
+
+Option B : écrire le test nous-mêmes. Il cherche le point du rectangle le plus proche du joueur et compare la distance au rayon.
+
+Raison : dans cette salle, tous les murs et les meubles sont droits et immobiles, un rectangle suffit. Le test tient en 4 lignes que nous savons expliquer. Le rayon vient de la salle : le passage pour entrer derrière le comptoir fait environ 49 cm, un joueur de 40 cm y entre. Le prix : la hauteur ne compte pas. Le joueur passe par-dessus ce qui fait moins de 20 cm, comme les casques posés au sol, et l'estrade de 30 cm l'arrête alors qu'on peut y monter en vrai.
+
+Ce qui peut mentir : ne tester que l'arrivée. Les murs n'ont pas d'épaisseur, et une image lente peut donner un pas de 1.875 m (7.5 m/s avec Maj, pendant 0.25 s). L'arrivée est libre, mais de l'autre côté du mur. Le pas est donc coupé en morceaux de 5 cm. Le test `TestDeplacement` essaie 90 576 déplacements dans la salle : aucun ne traverse un obstacle. Sans la découpe, 5 015 finiraient là où l'on ne peut pas aller.
+
+![En vert, les places où le centre du joueur peut aller](docs/images/places-permises.png)
+
+### Prendre et poser une manette à distance, avec un rayon
+
+Choix : un rayon part de la main, sur 1.5 m au plus. Un clic prend la manette visée, un second clic la pose là où le rayon arrive. Je l'ai décidé le 26 décembre.
+
+Problème : la main du simulateur est accrochée à la tête, à 50 cm d'elle. Debout, elle ne descend pas assez pour toucher le tiroir à 80 cm du sol, ni l'étagère à 43 cm.
+
+Option A : toucher la manette avec la main, et la lâcher en relâchant le bouton. C'est le geste réel, mais il faut s'accroupir avec la touche C à chaque manette, et garder le bouton appuyé pendant tout le trajet.
+
+Option B : viser avec un rayon, et cliquer une fois pour prendre, une fois pour poser.
+
+Raison : l'option B marche debout, et une personne qui n'a jamais utilisé l'application n'a qu'un geste à apprendre. Un rectangle montre où la manette va se poser : vert si la place est permise, rouge si elle toucherait un meuble ou une autre manette. Le prix : le geste est plus facile qu'en vrai.
+
+Ce qui peut mentir : un rayon traverse tout si on ne l'arrête pas. Depuis le côté client, on aurait pris une manette à travers la façade du comptoir. La main peut aussi passer de l'autre côté d'un mur, puisque le corps s'arrête à 20 cm. La main recule donc devant l'obstacle, puis le rayon part de là et s'arrête au premier meuble. `TestSaisie` vérifie les deux cas. Une manette est bien posée à moins de 5 cm de sa place : cette tolérance est mon choix, pas une mesure.
+
+Les 2 télécommandes se prennent de la même façon : la noire pour les télés, la blanche pour les climatiseurs. Un clic gauche allume ou éteint l'appareil visé, à 8 m au plus. Un mur l'empêche, y compris le mur au-dessus d'une arche.
+
+Au début, il fallait toucher l'appareil avec le rayon de la main. En essayant, je devais changer de position plusieurs fois. La main est 31 cm à côté du regard : un climatiseur regardé au centre de l'image n'était jamais touché, 0 fois sur 440 regards calculés depuis toute la salle, et une télé 1560 fois sur 3912. Maintenant l'angle se mesure depuis la tête, avec 15 degrés de tolérance, comme l'infrarouge d'une vraie télécommande qui part en cône. L'appareil choisi devient jaune avant le clic. Le même calcul donne 440 sur 440 et 3904 sur 3912. Le prix : avec un vrai casque, on vise de la main, pas de la tête, et il faudra revoir ce choix.
+
+La télécommande blanche se raccroche au mur : son support devient bleu quand il est vide, et viser à moins de 25 cm suffit. Les 2 écrans devant les sièges de conduite n'y répondent pas, ils ont leur propre télécommande. Je suppose que la blanche commande les 2 climatiseurs.
+
+![À gauche, le tiroir : la manette visée est en jaune, la télécommande des télés est sur le comptoir. Au milieu, la télé 1 visée, entourée de jaune, et les 2 places vides en bleu. À droite, la télécommande des climatiseurs va retourner sur son support](docs/images/saisie-manettes.png)
