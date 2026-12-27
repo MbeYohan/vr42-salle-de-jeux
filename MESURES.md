@@ -281,7 +281,7 @@ Machine : Lenovo 20M6S3Q000, i7-8550U, 16 Go, UHD 620, ecran 60 Hz (meme machine
 Build : `jenga build --target VR42 --config Release`, Windows x86_64, llvm-mingw.
 Pourquoi le "temps de dessin seul" : le temps d'image est cale sur l'ecran (mediane 16,652 ms
 sur 3000 images, comme les 16,567 ms de S1) et cache tout. J'ai donc ajoute dans src/main.cpp
-une serie "temps de dessin seul" (de BeginFrame a Present, sans l'attente de l'ecran).
+une serie "temps de dessin seul" (le dessin des yeux, sans l'attente de l'ecran ; le chrono s'arrete avant Present).
 
 Chaque lancement : 3000 images, les 30 premieres ecartees (2970 gardees), fenetre laissee
 tranquille, sortie console enregistree (NK_LOG_CONSOLE=1).
@@ -332,3 +332,7 @@ travail de ces deux lignes est tres petit devant le reste du dessin. Pour mesure
 gain, il faudrait chronometrer EcrireLigne seule, avec bien plus d'appels.
 Je garde la nouvelle version : elle donne le meme affichage, ne coute pas plus, et supprime
 des calculs repetes ; mais je ne dis pas qu'elle est plus rapide de maniere prouvee.
+
+Limite de la mesure : le "temps de dessin seul" ne compte que le processeur, parce que le chrono
+s'arrete avant Present. Le cout de la stereo sur la carte graphique n'est pas mesure ici : mes
+conclusions (rapport 1,4 a 1,6, 0,02 ms de plus) portent sur le temps du processeur seulement.
