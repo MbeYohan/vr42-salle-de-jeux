@@ -470,6 +470,10 @@ int nkmain(const NkEntryState &state) {
 	devInit.surface = fenetre.GetSurfaceDesc();
 	devInit.width = fenetre.GetSize().x;
 	devInit.height = fenetre.GetSize().y;
+	// La couche de validation vérifie chaque appel graphique et écrit les fautes au journal. Elle ralentit : jamais pour mesurer.
+	const bool validation = LireDrapeau(state, "--validation");
+	devInit.context.vulkan.validationLayers = devInit.context.vulkan.debugMessenger = validation;
+	devInit.context.dx11.debugDevice = validation;
 	NkIDevice *device = NkDeviceFactory::CreateAutoDetect(devInit);
 	if (device == nullptr) {
 		logger.Errorf("[VR42] aucune API graphique disponible\n");
