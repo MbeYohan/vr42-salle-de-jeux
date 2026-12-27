@@ -13,6 +13,8 @@
 //   --images N   s'arrête seul après N images
 //   --sans-prediction   dessine avec la pose de maintenant au lieu de la pose prédite
 //   --metre      montre le mètre virtuel dès le départ (sinon, touche M)
+//   --entrainement   une minute dans une pièce vide, avant un essai de l'étude
+//   --etude P1 --essai 1 --mode continu   un essai de l'étude, voir docs/PROTOCOLE.md
 //   --pbr        calcule la lumière à chaque pixel au lieu de la lumière peinte (pour mesurer son coût)
 // Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
 
@@ -40,6 +42,8 @@
 #include "interaction/deplacement.h"
 #include "interaction/saisie.h"
 #include "interface/temps.h"
+#include "NKFileSystem/NkDirectory.h"
+#include "etude/etude.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
 #include "piece/sauvegarde.h"
@@ -118,6 +122,7 @@ namespace {
 	// Où l'on se tient au départ : dans la porte d'entrée, face à la salle PlayStation. Le simulateur place la
 	// tête en (0, 1.7, 0) : on ajoute ce décalage à sa première position.
 	const char *const kArrangement = "data/arrangement.json"; // écrit par F5, relu par F9
+	const char *const kEssais = "etude/essais.csv";
 	const NkVec3f kDepart = { -4.27f, 0.f, 2.9f };
 
 	// Les cotes du relevé (docs/PIECE.md) que le mètre virtuel vérifie et montre dans la salle.
@@ -398,6 +403,12 @@ void EcrireLigne(NkTextRenderer *texte, const nkxr::NkXrView &vue, const Panneau
 	}
 
 	// Vrai si l'option nom est sur la ligne de commande (par exemple --sans-prediction).
+	// Le mot qui suit l'argument nom, ou un mot vide.
+	NkString LireMot(const NkEntryState &state, const char *nom) {
+		for (usize i = 0; i + 1 < state.args.Size(); ++i)
+			if (state.args[i] == nom) return state.args[i + 1];
+		return "";
+	}
 	bool LireDrapeau(const NkEntryState &state, const char *nom) {
 		for (usize i = 0; i < state.args.Size(); ++i) {
 			if (state.args[i] == nom) return true;
@@ -419,16 +430,21 @@ int nkmain(const NkEntryState &state) {
 	bool metreVisible = LireDrapeau(state, "--metre");
 	const bool pbr = LireDrapeau(state, "--pbr");
 	NkVector<piece::Element> salle;
-	if (!piece::Charger("data/salle.txt", salle)) return 6;
+	// L'étude : mêmes conditions pour tous, donc ni sauvegarde, ni mètre, ni chronos des postes, ni course avec Maj.
+	const bool entrainement = LireDrapeau(state, "--entrainement"), etudie = LireDrapeau(state, "--etude"), protocole = entrainement || etudie;
+	etude::Essai essai;
+	if (etudie && !etude::Preparer(kEssais, LireMot(state, "--etude"), LireMot(state, "--essai"), LireMot(state, "--mode"), essai)) return 9;
+	if (protocole) metreVisible = false;
+	if (!piece::Charger(entrainement ? "data/entrainement.txt" : "data/salle.txt", salle)) return 6;
 	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
-	VerifierCotes(salle);
+	if (!entrainement) VerifierCotes(salle);
 	const NkVector<piece::Obstacle> obstacles = piece::Obstacles(salle);
 	logger.Infof("[VR42] deplacement : %llu obstacles\n", (unsigned long long)obstacles.Size());
 	if (!interaction::PositionLibre(obstacles, kDepart))
 		logger.Errorf("[VR42] deplacement : le depart est dans un obstacle, le joueur ne pourra pas bouger\n");
 
 	NkVector<temps::Poste> postes; // leurs panneaux s'ajoutent à la salle
-	if (!temps::Charger("data/postes.txt", salle, postes)) return 8;
+	if (!protocole && !temps::Charger("data/postes.txt", salle, postes)) return 8;
 	const NkVector<piece::Element> solides = piece::Solides(salle);
 	interaction::Saisie saisie;
 	int32 remplies = interaction::CompterPlaces(salle, saisie);
@@ -560,15 +576,29 @@ int nkmain(const NkEntryState &state) {
 	};
 	tenirSouris(true);
 	NkChrono chronoPostes;
+	float64 dureeEntrainement = 0.0;
+	float32 fermeture = -1.f; // l'étude ferme le programme seule : les secondes qui restent, négatif tant que rien n'est fini
+	// Écrit la ligne de l'essai. Si le fichier est ouvert dans Excel, elle va dans un autre : un essai ne se refait pas.
+	const auto finirEssai = [&](bool abandon) {
+		etude::Terminer(essai, salle, abandon);
+		logger.Infof("[VR42] etude : %s", etude::Ligne(essai).CStr());
+		NkDirectory::CreateRecursive("etude");
+		if (!etude::Ecrire(kEssais, essai)) {
+			const bool secours = etude::Ecrire("etude/essais-secours.csv", essai);
+			logger.Errorf("[VR42] etude : %s est bloque, ligne ecrite dans etude/essais-secours.csv : %s\n", kEssais, secours ? "oui" : "NON, elle est au-dessus");
+		}
+		if (audioOk) moteur.Play(abandon ? grave : aigu, reponse);
+		fermeture = 3.f;
+	};
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
 		NkEvent *ev = nullptr;
 		while (NkEvents().PollEvent(ev)) {
 			if (ev->As<NkWindowCloseEvent>() != nullptr) tourne = false;
 			if (auto *touche = ev->As<NkKeyPressEvent>()) {
-				if (touche->GetKey() == NkKey::NK_M) metreVisible = !metreVisible;
+				if (touche->GetKey() == NkKey::NK_M && !protocole) metreVisible = !metreVisible;
 				if (touche->GetKey() == NkKey::NK_ESCAPE) tenirSouris(false);
-				if (touche->GetKey() == NkKey::NK_F5 || touche->GetKey() == NkKey::NK_F9) {
+				if (!protocole && (touche->GetKey() == NkKey::NK_F5 || touche->GetKey() == NkKey::NK_F9)) {
 					bool fait = false;
 					if (touche->GetKey() == NkKey::NK_F9) {
 						fait = piece::Recharger(kArrangement, salle);
@@ -615,6 +645,12 @@ int nkmain(const NkEntryState &state) {
 			moteur.Play(bip, vp);
 		}
 
+		if (entrainement && fermeture < 0.f && (dureeEntrainement += dt) > etude::kDureeEntrainement) {
+			if (audioOk) moteur.Play(aigu, reponse);
+			fermeture = 1.f;
+		}
+		if (fermeture >= 0.f && (fermeture -= dt) < 0.f) break;
+
 		bool vuesOk = false;
 		nkxr::NkXrFrameState fs;
 		const bool xrImage = session->WaitFrame(fs);
@@ -643,10 +679,14 @@ int nkmain(const NkEntryState &state) {
 				const NkVec3f tete = (vuesMaintenant[0].position + vuesMaintenant[1].position) * 0.5f;
 				if (vuesLocalisees == 0) corps = tete + kDepart;
 				else {
-					const NkVec3f avant = corps, pas = tete - tetePrecedente;
+					const NkVec3f avant = corps;
+					NkVec3f pas = tete - tetePrecedente;
+					// Avec Maj, le simulateur va 3 fois plus vite. Le protocole demande une vitesse constante.
+					if (protocole && NkInput.IsShiftDown()) pas = pas * (1.f / 3.f);
 					corps = interaction::Avancer(obstacles, corps, pas);
 					distanceDemandee += pas.Len();
 					distanceParcourue += avant.Distance(corps);
+					if (etudie) etude::Suivre(essai, dt, pas, corps - avant);
 				}
 				tetePrecedente = tete;
 				for (uint32 oeil = 0; oeil < nkxr::NK_XR_EYE_COUNT; ++oeil)
@@ -703,6 +743,10 @@ int nkmain(const NkEntryState &state) {
 					} else if (saisie.vise < 0 && saisie.touche)
 						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
 				}
+				if (etudie && essai.commence && !essai.fini) {
+					if (etude::ToutPose(salle, saisie)) finirEssai(false);
+					else if (essai.temps > etude::kDureeMax) finirEssai(true);
+				}
 				++vuesLocalisees;
 				// La distance entre les deux yeux doit rester égale à l'IPD demandé, quelle que soit la tête.
 				const float32 ecart = math::NkFabs(vues[0].position.Distance(vues[1].position) - ipdDemande);
@@ -740,7 +784,7 @@ int nkmain(const NkEntryState &state) {
 						r2d->DrawImage(yeux[oeil].image->GetColorResult(),
 									   { panneaux[oeil].x, panneaux[oeil].y, panneaux[oeil].l, panneaux[oeil].h });
 						if (metreVisible) DessinerMetres(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], salle);
-						if (panneauPret)
+						if (panneauPret && !entrainement)
 							DessinerPanneau(r2d, rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], taillePanneau, solides);
 						for (usize i = 0; i < postes.Size(); ++i)
 							EcrirePoste(rEcran->GetTextRenderer(), vues[oeil], panneaux[oeil], postes[i], solides);
@@ -769,6 +813,7 @@ int nkmain(const NkEntryState &state) {
 		if (imagesMax != 0 && image >= imagesMax) tourne = false;
 	}
 
+	if (etudie && essai.commence && !essai.fini) finirEssai(true); // fermer la fenêtre avant la fin : un abandon
 	tenirSouris(false); // sinon le curseur pourrait rester enfermé après la fin du programme
 
 	logger.Infof("[VR42] %llu images, vues localisees : %llu\n", (unsigned long long)image,
