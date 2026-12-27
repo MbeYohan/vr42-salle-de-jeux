@@ -425,6 +425,8 @@ namespace {
 		else if (e.type == "manette") Manette(p, e);
 		else if (e.type == "telecommande") Telecommande(p, e);
 		else if (e.type == "support" || e.type == "support_vide") Support(p, e);
+		else if (e.type == "affiche") Pave(p, e.centre, e.taille, kNoir);
+		else if (e.type == "affiche_finie") Pave(p, e.centre, e.taille, kRefuse);
 		else if (e.type == "place" || e.type == "pointeur") Pave(p, e.centre, e.taille, kRepere);
 		else if (e.type == "place_remplie" || e.type == "pose_permise") Pave(p, e.centre, e.taille, kPermis);
 		else if (e.type == "pose_refusee") Pave(p, e.centre, e.taille, kRefuse);

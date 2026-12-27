@@ -28,6 +28,10 @@ namespace interaction {
 	// Allume ou éteint l'appareil visé, celui qui est dessiné en jaune. Le rend, ou nullptr s'il n'y en a pas.
 	const piece::Element *Telecommander(nkentseu::NkVector<piece::Element> &salle, const Saisie &saisie);
 
+	// Vrai si aucun meuble ni mur ne cache ce point à l'oeil.
+	bool Visible(const nkentseu::NkVector<piece::Element> &solides, const nkentseu::math::NkVec3f &oeil,
+				 const nkentseu::math::NkVec3f &point);
+
 	// L'écart entre une manette et la place la plus proche, en mètres.
 	nkentseu::float32 EcartPlace(const nkentseu::NkVector<piece::Element> &salle, const piece::Element &manette);
 

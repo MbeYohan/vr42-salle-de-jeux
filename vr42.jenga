@@ -39,6 +39,17 @@ with workspace("VR42", location="."):
         user3d()
         with filter("system:Windows"):
             usetoolchain("llvm-mingw")
+    # Le test du temps payé, sans fenêtre, sur les vrais postes.
+    with project("TestTemps"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/temps_test.cpp", "src/piece/piece.cpp", "src/interface/temps.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
     # Le test des calculs du panneau lisible et du son placé (src/interface/panneau.h et son.h).
     with project("TestInterface"):
         consoleapp()

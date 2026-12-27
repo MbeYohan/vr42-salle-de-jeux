@@ -211,6 +211,15 @@ namespace interaction {
 		return &appareil;
 	}
 
+	bool Visible(const NkVector<Element> &solides, const NkVec3f &oeil, const NkVec3f &point) {
+		const NkVec3f vers = point - oeil;
+		const float32 distance = vers.Len();
+		float32 t;
+		int32 axe;
+		// 1 cm de moins : le point est posé sur la face d'un solide, qui ne doit pas le cacher lui-même.
+		return distance <= 0.01f || PremierSolide(solides, oeil, vers * (1.f / distance), distance - 0.01f, t, axe) < 0;
+	}
+
 	float32 EcartPlace(const NkVector<Element> &salle, const Element &manette) {
 		float32 ecart = 1000.f;
 		for (usize i = 0; i < salle.Size(); ++i) {
