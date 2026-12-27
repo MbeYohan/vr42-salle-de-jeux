@@ -393,6 +393,29 @@ Il n'y a que 2 messages différents, 2400 fois chacun sur 400 images. En voici u
 
 Une cause possible se lit dans le kit, fichier `NkDirectX11CommandBuffer.cpp`, lignes 273 et 274 : `if (pipe->il) mDeferred->IASetInputLayout(pipe->il);`. La description des sommets n'est changée que si le nouveau dessin en a une. Un dessin plein écran, comme le lissage des bords, n'en a pas : il garde celle des meubles. L'essai sans post-traitement va dans ce sens, puisque 800 erreurs sur 1200 disparaissent. Il en reste 4 par image, et je n'ai pas trouvé quel dessin les donne. Je n'ai pas modifié le kit.
 
-En Vulkan, je ne peux toujours rien affirmer. Le journal écrit `Validation layer demandee mais absente -> ignoree` : la couche n'est pas installée sur ma machine. Les 0 erreur de cet essai ne prouvent donc rien.
+En Vulkan, la couche manquait sur ma machine : le journal écrivait `Validation layer demandee mais absente -> ignoree`, et 0 erreur. Je l'ai installée le 27 décembre au soir (SDK Vulkan 1.4.370.0 de LunarG). Elle trouve 16 erreurs par image. J'en ai corrigé 6, il en reste 10.
+
+Même machine, tête figée à l'entrée, 2 yeux. Par défaut, la couche se tait après 10 fois le même message : j'ai levé cette limite, sinon elle n'écrit que 45 erreurs sur 100 images comme sur 400.
+
+| Essai en Vulkan | Images | Lignes `[ERR]` | Par image, sans les 5 fixes |
+|---|---|---|---|
+| avant la correction (8b9900a) | 100 | 1605 | 16 |
+| avant la correction (8b9900a) | 200 | 3205 | 16 |
+| après la correction (d9a3b34) | 100 | 1005 | 10 |
+| après la correction (d9a3b34) | 200 | 2005 | 10 |
+
+Journaux : `app_2026-12-27_224431_17100.log`, `224435_14060`, `224559_3780` et `224604_20460`.
+
+Les 6 corrigées venaient de moi. L'image de chaque oeil était en RGBA, alors que le kit prépare ses dessins pour le format de la fenêtre, ici BGRA. Je l'ai passée en BGRA. La capture d'écran est la même au pixel près avant et après, en Vulkan et en DirectX 11. En DirectX 11, le nombre d'erreurs ne change pas : 1200 sur 100 images, 2400 sur 200.
+
+Les 10 qui restent, par image, viennent de dessins que le kit prépare lui-même :
+
+- 4 : le dessin est préparé avec une profondeur, la passe n'en a pas ;
+- 2 : le dessin est préparé pour BGRA, la passe écrit en RGBA. Le programme ne choisit pas ce format : c'est une image intermédiaire du kit ;
+- 4 : une passe relit la profondeur déjà dessinée, mais la déclare vide au départ. Cela se lit dans `NkVulkanDevice.cpp`, ligne 2276 : `ad.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;`, même quand il faut la garder. Sur ma carte Intel l'image est bonne. Sur une autre carte, la profondeur pourrait être perdue.
+
+Les 5 fixes, une seule fois par lancement : 2 à la création des passes (la même ligne 2276), 2 à la première image, 1 à la fermeture, pour 68 objets non libérés. Je n'ai pas cherché qui devait libérer ces objets. Je n'ai pas modifié le kit.
+
+Le programme n'est donc sans erreur de validation sur aucun des deux backends.
 
 Règle générale : zéro erreur ne veut rien dire tant qu'on n'a pas vérifié que quelqu'un cherche les erreurs.

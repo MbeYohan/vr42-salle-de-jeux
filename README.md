@@ -23,6 +23,20 @@ jenga build --config Release
 
 Souris : la tête. ZQSD : se déplacer, les murs et les meubles arrêtent le joueur. Clic droit : prendre la manette ou la télécommande visée, puis la poser. Clic gauche, télécommande en main : allumer ou éteindre l'appareil entouré ou peint en jaune, celui qu'on regarde. La noire, sur le comptoir, commande les télés. La blanche, au mur derrière le comptoir, commande les climatiseurs et se raccroche à son support, bleu quand il est vide. La souris reste dans la fenêtre : Échap la libère, un clic la reprend. F5 enregistre la place des objets et les appareils allumés dans `data/arrangement.json`, F9 les remet : un son aigu si c'est fait, grave si c'est refusé, avec la raison au journal. `--ipd` donne l'écart entre les yeux en mètres. Un panneau au-dessus de chaque poste donne le temps payé restant. Main vide, un clic gauche sur le panneau entouré en jaune lance le chrono, un second l'arrête et le remet au départ. Il sonne à la fin. Les durées, en secondes, sont dans `data/postes.txt`. L'API graphique se choisit avec `NK_GFX_BACKEND` (`dx11`, `vulkan`). `--validation` écrit au journal les fautes graphiques que trouve le pilote, s'il a sa couche de validation. Le journal est écrit dans `logs/`.
 
+## Chercher les erreurs graphiques
+
+En DirectX 11, `--validation` suffit. En Vulkan, il faut le SDK Vulkan de LunarG. S'il est copié sans être enregistré dans Windows, on donne son dossier au programme :
+
+```
+$env:NK_GFX_BACKEND="vulkan"
+$env:VK_ADD_LAYER_PATH="D:\outils\VulkanSDK\Bin"
+$env:VK_LAYER_ENABLE_MESSAGE_LIMIT="false"
+$env:VK_LAYER_DUPLICATE_MESSAGE_LIMIT="1000000"
+.\Build\Bin\Release-Windows\VR42\VR42.exe --validation --images 100
+```
+
+Les erreurs sont les lignes `[ERR]` du dernier fichier de `logs/`. Il en reste 10 par image en Vulkan et 12 en DirectX 11, voir MESURES.md. Fermer ensuite ce terminal, pour ne pas ralentir les mesures.
+
 ## L'étude
 
 ```
