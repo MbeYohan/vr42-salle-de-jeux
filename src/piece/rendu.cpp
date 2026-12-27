@@ -37,6 +37,8 @@ namespace {
 		NkMatInstHandle materiau;
 		NkMeshHandle coque;
 		NkMeshHandle pied;
+		NkMeshHandle galette;
+		NkMeshHandle anneau;
 	};
 
 	// Un cube d'un mètre centré sur l'origine : 6 faces, 4 sommets et 2 triangles par face.
@@ -140,6 +142,28 @@ namespace {
 		profil.PushBack({ 0.44f, -0.05f, 1.f });
 		profil.PushBack({ 0.40f, 0.5f, 1.f });
 		return CreerForme(maillages, profil, "pied");
+	}
+
+	// Un disque épais, au bord du dessus adouci. Le profil part de l'axe et y revient : la forme est fermée.
+	NkMeshHandle CreerGalette(NkMeshSystem *maillages) {
+		NkVector<PointProfil> profil;
+		profil.PushBack({ 0.f, -0.5f, 1.f });
+		profil.PushBack({ 0.5f, -0.5f, 1.f });
+		profil.PushBack({ 0.5f, 0.2f, 1.f });
+		profil.PushBack({ 0.42f, 0.5f, 1.f });
+		profil.PushBack({ 0.f, 0.5f, 1.f });
+		return CreerForme(maillages, profil, "galette");
+	}
+
+	// Un anneau : le profil est lui-même un cercle, qui ne touche pas l'axe. Il monte dehors et redescend dedans.
+	NkMeshHandle CreerAnneau(NkMeshSystem *maillages) {
+		NkVector<PointProfil> profil;
+		const int32 kPas = 8;
+		for (int32 i = 0; i <= kPas; ++i) {
+			const float32 a = 2.f * math::NK_PI_F * (float32)i / kPas;
+			profil.PushBack({ 0.44f + 0.06f * math::NkCos(a), 0.5f * math::NkSin(a), 1.f });
+		}
+		return CreerForme(maillages, profil, "anneau");
 	}
 
 	// Un pavé plein. rugosite : 0 = miroir, 1 = mat.
@@ -384,6 +408,37 @@ namespace {
 		PaveIncline(p, centre + rotation.TransformVector({ 0.33f, 0.38f, 0.f }), { 0.20f, 0.10f, 0.28f }, rotation, kNoir);
 	}
 
+	// Un volant sur son pied : le montant est au bord loin du siège (z maximal), le volant penche vers le conducteur.
+	void Volant(const Pinceau &p, const piece::Element &e) {
+		Partie(p, e, { 0.f, 0.f, 0.55f }, { 1.f, 0.06f, 1.f }, kGris); // le pédalier
+		Partie(p, e, { 0.42f, 0.f, 0.85f }, { 0.58f, 0.80f, 1.f }, kGris);
+		Partie(p, e, { 0.25f, 0.70f, 0.40f }, { 0.75f, 0.84f, 1.f }, kNoir); // le boîtier du moteur
+		const NkVec3f centre = e.centre + NkVec3f(0.f, e.taille.y * 0.5f - 0.14f, -e.taille.z * 0.5f + 0.08f);
+		const NkMat4f rotation = NkMat4f::RotationX(NkAngle::FromDeg(-65.f));
+		Pinceau rond = p;
+		rond.cube = p.anneau;
+		PaveIncline(rond, centre, { 0.30f, 0.035f, 0.30f }, rotation, kNoir);
+		PaveIncline(p, centre, { 0.26f, 0.02f, 0.05f }, rotation, kGris);
+		PaveIncline(p, centre + rotation.TransformVector({ 0.f, 0.f, 0.065f }), { 0.05f, 0.02f, 0.13f }, rotation, kGris);
+	}
+
+	// Un tabouret de bar : une assise ronde, une tige et un pied rond en métal.
+	void Tabouret(const Pinceau &p, const piece::Element &e) {
+		const NkVec3f sol = e.centre - NkVec3f(0.f, e.taille.y * 0.5f, 0.f);
+		Pinceau rond = p;
+		rond.cube = p.galette;
+		PaveIncline(rond, sol + NkVec3f(0.f, 0.015f, 0.f), { e.taille.x, 0.03f, e.taille.z }, NkMat4f::Identity(), kGris);
+		PaveIncline(rond, sol + NkVec3f(0.f, e.taille.y - 0.05f, 0.f), { e.taille.x, 0.10f, e.taille.z }, NkMat4f::Identity(), kNoir);
+		rond.cube = p.pied;
+		PaveIncline(rond, e.centre, { 0.06f, e.taille.y - 0.06f, 0.06f }, NkMat4f::Identity(), kGris);
+	}
+
+	// Les télés des cages, accrochées à plus de 2 m, penchent vers le joueur : 22 degrés, relevés sur photo pour
+	// deux d'entre elles (entre 20 et 25). Leur écran regarde vers z minimal.
+	NkMat4f PencheTele(const piece::Element &e) {
+		return e.centre.y > 2.f ? NkMat4f::RotationX(NkAngle::FromDeg(-22.f)) : NkMat4f::Identity();
+	}
+
 	NkVec3f CouleurMur(const NkString &nom) {
 		if (nom.StartsWith("mur_comptoir") || nom.StartsWith("mur_hall")) return kVert;
 		if (nom.StartsWith("mur_petite") || nom.StartsWith("mur_fond")) return kMarbreBlanc;
@@ -396,6 +451,8 @@ namespace {
 		else if (e.type == "arche") Arche(p, e);
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
+		else if (e.type == "volant") Volant(p, e);
+		else if (e.type == "tabouret") Tabouret(p, e);
 		else if (e.type == "climatiseur" || e.type == "climatiseur_allume") Climatiseur(p, e);
 		else if (e.type == "manege_avant") Manege(p, e, 24.f, 0.f);
 		else if (e.type == "manege_arriere") Manege(p, e, -50.f, -35.f);
@@ -411,16 +468,17 @@ namespace {
 			if (lelongX) Partie(p, vitre, { 0.05f, 0.05f, 0.f }, { 0.95f, 0.95f, 1.f }, kCiel, 0.2f);
 			else Partie(p, vitre, { 0.f, 0.05f, 0.05f }, { 1.f, 0.95f, 0.95f }, kCiel, 0.2f);
 		} else if (e.type == "tele" || e.type == "tele_allume" || e.type == "ecran") {
-			Pave(p, e.centre, e.taille, kNoir, 0.3f);
+			const NkMat4f penche = PencheTele(e);
+			PaveIncline(p, e.centre, e.taille, penche, kNoir);
 			// L'écran, un peu plus petit que le cadre et 2 mm devant lui.
 			const bool lelongX = e.taille.x > e.taille.z;
 			// Visée par la télécommande : un cadre jaune qui dépasse de 5 cm, pour se voir de loin.
 			if (e.vise)
-				Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x + 0.1f, e.taille.y + 0.1f, e.taille.z - 0.01f)
-										  : NkVec3f(e.taille.x - 0.01f, e.taille.y + 0.1f, e.taille.z + 0.1f), kVise);
-			Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x - 0.03f, e.taille.y - 0.03f, e.taille.z + 0.004f)
-									  : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f),
-				 piece::EstAllume(e) ? kEcranAllume : kEcran, 0.15f);
+				PaveIncline(p, e.centre, lelongX ? NkVec3f(e.taille.x + 0.1f, e.taille.y + 0.1f, e.taille.z - 0.01f)
+												 : NkVec3f(e.taille.x - 0.01f, e.taille.y + 0.1f, e.taille.z + 0.1f), penche, kVise);
+			PaveIncline(p, e.centre, lelongX ? NkVec3f(e.taille.x - 0.03f, e.taille.y - 0.03f, e.taille.z + 0.004f)
+											 : NkVec3f(e.taille.x + 0.004f, e.taille.y - 0.03f, e.taille.z - 0.03f),
+						penche, piece::EstAllume(e) ? kEcranAllume : kEcran);
 		} else if (e.type == "etagere" || e.type == "tiroir" || e.nom == "comptoir") Creux(p, e);
 		else if (e.type == "manette") Manette(p, e);
 		else if (e.type == "telecommande") Telecommande(p, e);
@@ -468,6 +526,8 @@ namespace piece {
 		oeil.cube = CreerCube(oeil.moteur->GetMeshSystem());
 		oeil.coque = CreerCoque(oeil.moteur->GetMeshSystem());
 		oeil.pied = CreerPied(oeil.moteur->GetMeshSystem());
+		oeil.galette = CreerGalette(oeil.moteur->GetMeshSystem());
+		oeil.anneau = CreerAnneau(oeil.moteur->GetMeshSystem());
 		if (!pbr) {
 			NkMaterialSystem *materiaux = oeil.moteur->GetMaterials();
 			oeil.materiau = materiaux->CreateInstance(materiaux->DefaultUnlit())->GetHandle();
@@ -505,7 +565,7 @@ namespace piece {
 		r3d->SetIBLStrength(0.3f);
 
 		r3d->BeginScene(scene);
-		const Pinceau p = { r3d, oeil.cube, oeil.materiau, oeil.coque, oeil.pied };
+		const Pinceau p = { r3d, oeil.cube, oeil.materiau, oeil.coque, oeil.pied, oeil.galette, oeil.anneau };
 		Pave(p, { -6.62f, -0.01f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kSol, 0.25f);
 		Pave(p, { -6.62f, 2.51f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kBlanc, 0.9f);
 		for (usize i = 0; i < salle.Size(); ++i) Dessiner(p, salle[i]);

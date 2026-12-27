@@ -72,6 +72,8 @@ namespace piece {
 			if (e.type == "arche" || e.type == "planche") continue;
 			// Un objet bouge, et sa place n'est qu'un repère.
 			if (EstObjet(e) || e.type == "place" || e.type == "support") continue;
+			// Le tabouret remplit le couloir de 49 cm derrière le comptoir. En vrai on le pousse du pied.
+			if (e.type == "tabouret") continue;
 			const float32 x0 = e.centre.x - e.taille.x * 0.5f, x1 = e.centre.x + e.taille.x * 0.5f;
 			const float32 z0 = e.centre.z - e.taille.z * 0.5f, z1 = e.centre.z + e.taille.z * 0.5f;
 			if (e.type == "cage") { // vide au milieu, ouverte seulement du côté de z minimal
