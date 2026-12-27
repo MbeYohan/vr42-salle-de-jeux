@@ -9,7 +9,7 @@ namespace interaction {
 	struct Saisie {
 		nkentseu::int32 vise = -1; // l'objet que la main vide montre
 		nkentseu::int32 tenu = -1; // l'objet dans la main
-		nkentseu::int32 appareil = -1; // la télé ou le climatiseur que la télécommande tenue montre
+		nkentseu::int32 appareil = -1; // ce qu'un clic gauche change : télécommande en main, sa télé ou son climatiseur ; main vide, un chrono
 		nkentseu::math::NkVec3f arrivee; // où l'objet tenu se poserait, ou le point que la main vide montre
 		bool permis = false;			 // vrai si l'objet tenu peut se poser là
 		bool accroche = false;			 // vrai si l'objet tenu irait sur son support mural

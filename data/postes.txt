@@ -1,7 +1,8 @@
-# Les 4 postes et leur temps paye au demarrage. Les durees sont choisies pour l'essai, pas relevees dans la salle.
+# Les 4 postes et leur temps paye. Durees de la vraie salle : 15 min pour les PlayStation et les casques VR, 10 min pour les simulateurs.
+# Le chrono part au clic, en visant le panneau. Pour entendre la fin sans attendre, mettre 10 a la place de 900.
 # nom, tele sous le panneau, cote vers lequel le panneau regarde, secondes payees
-1 tele1 +z 600
-2 tele2 +z 60
-3 tele3 -x 300
+1 tele1 +z 900
+2 tele2 +z 900
+3 tele3 -x 900
 # le simulateur de conduite
-4 tele10 -z 900
+4 tele10 -z 600

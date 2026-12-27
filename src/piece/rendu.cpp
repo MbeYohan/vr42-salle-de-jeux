@@ -483,8 +483,14 @@ namespace {
 		else if (e.type == "manette") Manette(p, e);
 		else if (e.type == "telecommande") Telecommande(p, e);
 		else if (e.type == "support" || e.type == "support_vide") Support(p, e);
-		else if (e.type == "affiche") Pave(p, e.centre, e.taille, kNoir);
-		else if (e.type == "affiche_finie") Pave(p, e.centre, e.taille, kRefuse);
+		else if (e.type.StartsWith("affiche")) {
+			// Visé par la main vide : le même cadre jaune qu'une télé.
+			const bool lelongX = e.taille.x > e.taille.z;
+			if (e.vise)
+				Pave(p, e.centre, lelongX ? NkVec3f(e.taille.x + 0.1f, e.taille.y + 0.1f, e.taille.z - 0.01f)
+										  : NkVec3f(e.taille.x - 0.01f, e.taille.y + 0.1f, e.taille.z + 0.1f), kVise);
+			Pave(p, e.centre, e.taille, e.type == "affiche_finie" ? kRefuse : e.type == "affiche_allume" ? kTapis : kNoir);
+		}
 		else if (e.type == "place" || e.type == "pointeur") Pave(p, e.centre, e.taille, kRepere);
 		else if (e.type == "place_remplie" || e.type == "pose_permise") Pave(p, e.centre, e.taille, kPermis);
 		else if (e.type == "pose_refusee") Pave(p, e.centre, e.taille, kRefuse);

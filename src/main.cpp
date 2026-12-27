@@ -586,10 +586,8 @@ int nkmain(const NkEntryState &state) {
 		for (usize i = 0; i < postes.Size(); ++i) {
 			const bool fini = postes[i].reste <= 0.f;
 			const bool sonner = temps::Ecouler(postes[i], dt);
-			if (!fini && postes[i].reste <= 0.f) {
-				salle[postes[i].affiche].type = "affiche_finie";
-				logger.Infof("[VR42] poste %s : temps paye fini\n", postes[i].nom.CStr());
-			}
+			salle[postes[i].affiche].type = temps::TypeAffiche(postes[i]);
+			if (!fini && postes[i].reste <= 0.f) logger.Infof("[VR42] poste %s : temps paye fini\n", postes[i].nom.CStr());
 			if (!sonner || !audioOk) continue;
 			vp.source3d.position[0] = postes[i].centre.x;
 			vp.source3d.position[1] = postes[i].centre.y;
@@ -665,6 +663,13 @@ int nkmain(const NkEntryState &state) {
 						const piece::Element *appareil = interaction::Telecommander(salle, saisie);
 						if (appareil != nullptr)
 							logger.Infof("[VR42] telecommande : %s %s\n", appareil->nom.CStr(), piece::EstAllume(*appareil) ? "en marche" : "a l'arret");
+						// Main vide : le chrono du poste dont le panneau est en jaune.
+						for (usize i = 0; i < postes.Size() && saisie.tenu < 0; ++i) {
+							if (postes[i].affiche != saisie.appareil) continue;
+							temps::Appuyer(postes[i]);
+							logger.Infof("[VR42] poste %s : chrono %s, %s\n", postes[i].nom.CStr(), postes[i].lance ? "lance" : "arrete",
+										 temps::Ecrire(postes[i].reste).CStr());
+						}
 					}
 					// Main vide : un point bleu, sauf si un objet est visé (il devient jaune). Main pleine : l'endroit où
 					// l'objet se poserait, vert s'il est permis, rouge sinon.

@@ -22,7 +22,7 @@ namespace temps {
 			if (mots.Empty() || mots[0].StartsWith('#')) continue;
 			const piece::Element *tele = mots.Size() == 4 ? piece::Trouver(salle, mots[1].CStr()) : nullptr;
 			Poste p;
-			bool ok = tele != nullptr && mots[3].ToFloat(p.reste) && p.reste > 0.f;
+			bool ok = tele != nullptr && mots[3].ToFloat(p.duree) && p.duree > 0.f;
 			if (ok && mots[2] == "+z") p.avant = { 0.f, 0.f, 1.f };
 			else if (ok && mots[2] == "-z") p.avant = { 0.f, 0.f, -1.f };
 			else if (ok && mots[2] == "+x") p.avant = { 1.f, 0.f, 0.f };
@@ -33,6 +33,7 @@ namespace temps {
 				return false;
 			}
 			p.nom = mots[0];
+			p.reste = p.duree;
 			// La droite de celui qui lit : il regarde à l'opposé de avant.
 			p.droite = { p.avant.z, 0.f, -p.avant.x };
 			// 5 cm au-dessus de la télé, dans son épaisseur. taille : la largeur suit droite, l'épaisseur suit avant.
@@ -58,7 +59,18 @@ namespace temps {
 		}
 	}
 
+	void Appuyer(Poste &poste) {
+		poste.lance = !poste.lance;
+		poste.reste = poste.duree;
+	}
+
+	const char *TypeAffiche(const Poste &poste) {
+		if (!poste.lance) return "affiche";
+		return poste.reste > 0.f ? "affiche_allume" : "affiche_finie";
+	}
+
 	bool Ecouler(Poste &poste, float32 dt) {
+		if (!poste.lance) return false;
 		const int32 avant = Bips(poste.reste);
 		poste.reste -= dt;
 		return Bips(poste.reste) > avant;

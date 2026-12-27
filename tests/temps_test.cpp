@@ -15,7 +15,8 @@ namespace {
 	// Compte les bips d'un poste qui a 5 s, pendant 30 s, avec une image toutes les dt secondes.
 	int32 Compter(float32 dt) {
 		temps::Poste p;
-		p.reste = 5.f;
+		p.duree = 5.f;
+		temps::Appuyer(p);
 		int32 bips = 0;
 		for (float32 t = 0.f; t < 30.f; t += dt)
 			if (temps::Ecouler(p, dt)) ++bips;
@@ -46,6 +47,19 @@ int main() {
 
 	Verifie(temps::Ecrire(600.f) == "10:00" && temps::Ecrire(59.2f) == "01:00" && temps::Ecrire(9.f) == "00:09", "le temps s'ecrit en minutes et secondes");
 	Verifie(temps::Ecrire(0.01f) == "00:01" && temps::Ecrire(0.f) == "Fini", "00:00 ne s'affiche jamais avant la fin");
+
+	Verifie(postes[0].reste == 900.f && postes[3].reste == 600.f, "15 min sur une PlayStation, 10 min sur le simulateur");
+	temps::Poste p;
+	p.duree = p.reste = 5.f;
+	temps::Ecouler(p, 3.f);
+	Verifie(p.reste == 5.f && NkString(temps::TypeAffiche(p)) == "affiche", "sans clic, le chrono ne bouge pas");
+	temps::Appuyer(p);
+	temps::Ecouler(p, 3.f);
+	Verifie(p.reste == 2.f && NkString(temps::TypeAffiche(p)) == "affiche_allume", "un clic : il descend");
+	temps::Ecouler(p, 3.f);
+	Verifie(NkString(temps::TypeAffiche(p)) == "affiche_finie", "au bout du temps : fini");
+	temps::Appuyer(p);
+	Verifie(!p.lance && p.reste == 5.f && !temps::Ecouler(p, 60.f), "un clic apres la fin : arrete, au temps paye, sans bip");
 
 	Verifie(Compter(1.f / 144.f) == temps::kBips, "a 144 images par seconde : 10 bips");
 	Verifie(Compter(1.f / 30.f) == temps::kBips, "a 30 images par seconde : 10 bips aussi");

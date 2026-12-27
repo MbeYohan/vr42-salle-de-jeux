@@ -11,7 +11,9 @@ namespace temps {
 		nkentseu::math::NkVec3f centre; // le milieu de la face du panneau
 		nkentseu::math::NkVec3f avant;	// vers qui le lit
 		nkentseu::math::NkVec3f droite; // le sens de l'écriture
+		nkentseu::float32 duree; // le temps payé, celui du fichier
 		nkentseu::float32 reste;
+		bool lance = false;		 // au démarrage le chrono est arrêté : personne n'a encore payé
 		nkentseu::int32 affiche; // le numéro du panneau dans la salle
 	};
 
@@ -21,7 +23,13 @@ namespace temps {
 	// Lit les postes et ajoute leur panneau à la salle. Faux si le fichier est absent ou si une ligne est fausse.
 	bool Charger(const char *chemin, nkentseu::NkVector<piece::Element> &salle, nkentseu::NkVector<Poste> &postes);
 
-	// Fait passer dt secondes. Vrai s'il faut jouer un bip maintenant.
+	// Arrêté : lance le chrono. En marche ou fini : l'arrête et le remet au temps payé.
+	void Appuyer(Poste &poste);
+
+	// Le type de son panneau, qui choisit sa couleur : arrêté noir, en marche vert, fini rouge.
+	const char *TypeAffiche(const Poste &poste);
+
+	// Fait passer dt secondes, si le chrono est lancé. Vrai s'il faut jouer un bip maintenant.
 	bool Ecouler(Poste &poste, nkentseu::float32 dt);
 
 	// "12:05", ou "Fini". Arrondi à la seconde du dessus : "00:00" ne s'affiche jamais avant la fin.

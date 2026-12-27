@@ -110,8 +110,8 @@ Option B : compter les endroits qui existent vraiment.
 
 Raison : l'échelle 1 et la salle réelle sont le but du projet. Le prix : les 4 postes ne s'ouvrent pas avec les mêmes gestes, et les 4 manettes n'en équipent que 2.
 
-Au-dessus de chaque poste, un panneau donne le temps payé qui reste. À la fin, il devient rouge et le poste sonne : un bip par seconde, 10 au plus, placé dans l'espace à l'endroit du panneau. Un son continu fatiguerait tout le monde, un seul bip se raterait. Le bruit continu posé sur la télé 1 à la semaine 3 a disparu : il ne voulait rien dire.
+Au-dessus de chaque poste, un panneau donne le temps payé : 15 min pour une PlayStation, 10 min pour un simulateur, comme dans la vraie salle. Le chrono est arrêté au départ, parce qu'à l'ouverture personne n'a encore payé. Main vide, on regarde le panneau et un clic gauche le lance ; un second clic l'arrête et le remet au temps payé. Dans la vraie salle, Ernest le lance sur sa tablette. Le panneau est vert quand le temps descend. À la fin, il devient rouge et le poste sonne : un bip par seconde, 10 au plus, placé dans l'espace à l'endroit du panneau. Un son continu fatiguerait tout le monde, un seul bip se raterait. Le bruit continu posé sur la télé 1 à la semaine 3 a disparu : il ne voulait rien dire.
 
-Ce qui peut mentir : le texte est peint par-dessus l'image, il se lirait donc à travers les murs. Le programme ne l'écrit que si les deux bouts du panneau sont visibles depuis l'oeil. Les barres des cages ne comptent pas : le texte du poste 4 peut passer devant une barre. Les durées de data/postes.txt sont choisies pour l'essai, elles ne viennent pas de la salle.
+Ce qui peut mentir : le texte est peint par-dessus l'image, il se lirait donc à travers les murs. Le programme ne l'écrit que si les deux bouts du panneau sont visibles depuis l'oeil. Les barres des cages ne comptent pas : le texte du poste 4 peut passer devant une barre.
 
-![À gauche, le poste 2 a fini son temps, le poste 1 continue. Au milieu, le poste 4 et ses volants. À droite, le tabouret derrière le comptoir](docs/images/temps-et-details.png)
+![À gauche, le chrono du poste 1 vient d'être lancé, le poste 2 est arrêté. Au milieu, le poste 4 et ses volants. À droite, le tabouret derrière le comptoir](docs/images/temps-et-details.png)
