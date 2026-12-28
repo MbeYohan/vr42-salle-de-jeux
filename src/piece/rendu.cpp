@@ -511,7 +511,7 @@ namespace piece {
 		od.height = hauteur;
 		od.hasDepth = true;
 		od.hdr = false;
-		od.colorFmt = NkGPUFormat::NK_RGBA8_UNORM;
+		od.colorFmt = NkGPUFormat::NK_BGRA8_UNORM; // le format de la fenêtre : le kit prépare ses dessins pour lui
 		od.readable = true;
 		od.name = nom;
 		oeil.image = rEcran->CreateOffscreen(od);

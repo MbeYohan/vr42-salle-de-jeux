@@ -131,3 +131,15 @@ Si le fichier est abîmé, le programme garde la salle actuelle, joue un son gra
 Ce qui peut mentir : un fichier lisible mais faux. Un seul chiffre changé reste du JSON correct et place une manette ailleurs. `TestSauvegarde` remplace un à un 595 caractères du fichier. Sans l'empreinte, 100 de ces fichiers donnaient une mauvaise salle sans rien dire. Avec elle, aucun. Le prix : corriger une cote dans data/salle.txt rend les anciennes sauvegardes inutilisables, et on ne peut pas modifier le fichier à la main.
 
 Le programme ne recharge rien tout seul au démarrage. Pour l'étude, chaque personne doit commencer avec la même salle. Les chronos des postes et la place du joueur ne sont pas gardés.
+
+### Compter un contact, pas chaque pas refusé
+
+Choix : dans l'étude, une collision est un contact entier avec un obstacle. Il finit après 0.3 s sans pas refusé. Je l'ai décidé le 27 décembre, avant la première passation.
+
+Option A : compter chaque pas refusé. Le plus simple, mais le programme en refuse un par image : 2 s contre un mur donneraient environ 288 collisions sur mon écran à 144 Hz, et 120 sur un écran à 60 Hz.
+
+Option B : compter le début de chaque contact. Le nombre ne dépend plus de l'écran.
+
+Raison : on veut savoir combien de fois la personne s'est cognée. Ma première version finissait le contact dès qu'un pas passait. `TestEtude` a montré son défaut : glisser le long d'une porte comptait 2 collisions, parce qu'un pas passe parfois entre deux refus. D'où les 0.3 s. Le prix : se cogner 2 fois en moins de 0.3 s ne compte qu'une fois.
+
+Ce qui peut mentir : la fin de l'essai. Le programme acceptait de poser une manette à cheval sur le bord de l'étagère, mais l'étude ne la comptait pas comme posée. La personne aurait cru avoir fini, et le chrono aurait continué. Elle compte maintenant comme posée, et mal placée.
