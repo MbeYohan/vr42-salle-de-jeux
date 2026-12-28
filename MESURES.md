@@ -218,7 +218,9 @@ Carte graphique : Windows ne voit que l'Intel UHD Graphics 620. Toutes les mesur
 
 ## Deux backends, Vulkan et DirectX 11, Yohan Mbe
 
-Le programme dessine la même image sur les deux backends, sans aucune ligne d'erreur ni d'avertissement dans le journal : 3000 images en Vulkan, 3000 en DirectX 11. Le temps d'image est le même, 6.938 ms et 6.944 ms de médiane, la période de mon écran à 144 Hz. La différence est au démarrage : 0.180 s en Vulkan, 1.677 s en DirectX 11, pendant lesquelles la fenêtre reste noire.
+Correction du 28 décembre : la validation n'était pas active pendant cet essai. Une fois active, elle signale des erreurs sur les deux backends, voir la section « S4 : les deux backends avec la validation » à la fin de ce fichier.
+
+Le programme tourne sur les deux backends et je ne vois pas de différence à l'écran : 3000 images en Vulkan, 3000 en DirectX 11. Le temps d'image est le même, 6.938 ms et 6.944 ms de médiane, la période de mon écran à 144 Hz. La différence est au démarrage : 0.180 s en Vulkan, 1.677 s en DirectX 11, pendant lesquelles la fenêtre reste noire.
 
 Machine : la même (Acer Nitro AN515-57, carte Intel UHD Graphics). Programme : VR42 construit le 13 décembre à 01 h 43 depuis `src/main.cpp` du commit 11a139b, Release, simulateur NKXR sans latence ajoutée. Date : 13 décembre 2026, 21 h 02, journaux `logs/app_2026-12-13_210204_34628.log` (Vulkan) et `logs/app_2026-12-13_210232_31728.log` (DirectX 11).
 
@@ -374,7 +376,19 @@ La lumière peinte a un prix : pas d'ombre portée, et un meuble tourné de 45 d
 
 ## S4 : les deux backends avec la validation (22P005)
 
-En DirectX 11, la couche de validation signale 12 erreurs par image. Sans elle, le journal en écrivait 0. L'image est pourtant bonne à l'écran.
+Le programme n'est sans erreur de validation sur aucun des deux backends. Les mêmes messages sortent d'un exemple du kit, sans mon code.
+
+| Backend | Erreurs par image, 2 yeux | Où, dans le kit | Certitude |
+|---|---|---|---|
+| Vulkan | 10, dont 4 sur la profondeur | `NkVulkanDevice.cpp`, ligne 2276 | lu dans le code, d'accord avec le message |
+| Vulkan | les 6 autres | `NkRendererImpl.cpp`, ligne 1839, pour 2 d'entre elles (image en RGBA) ; ligne non trouvée pour 4 | en partie |
+| DirectX 11 | 12 | `NkDirectX11CommandBuffer.cpp`, lignes 273 et 274 | cause probable |
+
+À l'oeil, je ne vois pas de défaut à l'écran. Cela ne prouve pas que l'image est juste : la couche dit que des appels sont faux.
+
+### DirectX 11
+
+La couche de validation signale 12 erreurs par image. Sans elle, le journal en écrivait 0.
 
 Machine : Acer Nitro AN515-57, carte Intel UHD, 27 décembre 2026, build Release. La couche de validation vérifie chaque appel graphique et écrit les fautes au journal. L'option `--validation` la demande.
 
@@ -393,7 +407,9 @@ Il n'y a que 2 messages différents, 2400 fois chacun sur 400 images. En voici u
 
 Une cause possible se lit dans le kit, fichier `NkDirectX11CommandBuffer.cpp`, lignes 273 et 274 : `if (pipe->il) mDeferred->IASetInputLayout(pipe->il);`. La description des sommets n'est changée que si le nouveau dessin en a une. Un dessin plein écran, comme le lissage des bords, n'en a pas : il garde celle des meubles. L'essai sans post-traitement va dans ce sens, puisque 800 erreurs sur 1200 disparaissent. Il en reste 4 par image, et je n'ai pas trouvé quel dessin les donne. Je n'ai pas modifié le kit.
 
-En Vulkan, la couche manquait sur ma machine : le journal écrivait `Validation layer demandee mais absente -> ignoree`, et 0 erreur. Je l'ai installée le 27 décembre au soir (SDK Vulkan 1.4.370.0 de LunarG). Elle trouve 16 erreurs par image. J'en ai corrigé 6, il en reste 10.
+### Vulkan
+
+La couche manquait sur ma machine : le journal écrivait `Validation layer demandee mais absente -> ignoree`, et 0 erreur. Je l'ai installée le 27 décembre au soir (SDK Vulkan 1.4.370.0 de LunarG). Elle trouve 16 erreurs par image. J'en ai corrigé 6, il en reste 10.
 
 Même machine, tête figée à l'entrée, 2 yeux. Par défaut, la couche se tait après 10 fois le même message : j'ai levé cette limite, sinon elle n'écrit que 45 erreurs sur 100 images comme sur 400.
 
@@ -412,10 +428,48 @@ Les 10 qui restent, par image, viennent de dessins que le kit prépare lui-même
 
 - 4 : le dessin est préparé avec une profondeur, la passe n'en a pas ;
 - 2 : le dessin est préparé pour BGRA, la passe écrit en RGBA. Le programme ne choisit pas ce format : c'est une image intermédiaire du kit ;
-- 4 : une passe relit la profondeur déjà dessinée, mais la déclare vide au départ. Cela se lit dans `NkVulkanDevice.cpp`, ligne 2276 : `ad.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;`, même quand il faut la garder. Sur ma carte Intel l'image est bonne. Sur une autre carte, la profondeur pourrait être perdue.
+- 4 : une passe relit la profondeur déjà dessinée, mais la déclare vide au départ. Cela se lit dans `NkVulkanDevice.cpp`, ligne 2276 : `ad.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;`, même quand il faut la garder. Sur ma carte Intel, je ne vois pas de défaut. Sur une autre carte, la profondeur pourrait être perdue.
 
 Les 5 fixes, une seule fois par lancement : 2 à la création des passes (la même ligne 2276), 2 à la première image, 1 à la fermeture, pour 68 objets non libérés. Je n'ai pas cherché qui devait libérer ces objets. Je n'ai pas modifié le kit.
 
-Le programme n'est donc sans erreur de validation sur aucun des deux backends.
+### L'exemple du kit, sans mon code
+
+`MonProjetR3D` est un exemple livré avec le kit : un sol, un cube, une sphère, une seule scène par image. Je l'ai copié à part et construit avec le même compilateur. Même machine, 28 décembre 2026, à partir de 10 h 19.
+
+Essai A, l'exemple tel quel. Seul ajout dans son code, l'activation de la validation :
+
+```
+devInit.context.vulkan.validationLayers = devInit.context.vulkan.debugMessenger = true;
+devInit.context.dx11.debugDevice = true;
+```
+
+Essai B, le même avec les réglages de mon programme : 3D, post-traitement et image hors écran seulement, sans ombres, sans SSAO, sans bloom, sans tone mapping, gamma 1, image en BGRA.
+
+| Essai | Backend | Images | Lignes `[ERR]` | Par image |
+|---|---|---|---|---|
+| A | Vulkan | 100 | 1317 | 13, plus 17 fixes |
+| A | Vulkan | 200 | 2617 | 13, plus 17 fixes |
+| A | DirectX 11 | 100 | 4000 | 40 |
+| A | DirectX 11 | 200 | 8000 | 40 |
+| B | Vulkan | 100 | 503 | 5, plus 3 fixes |
+| B | Vulkan | 200 | 1003 | 5, plus 3 fixes |
+| B | DirectX 11 | 50 | 700 | 14 |
+| B | DirectX 11 | 100 | 1400 | 14 |
+
+Comparaison par image, message par message. Mon programme dessine 2 scènes, une par oeil :
+
+| Message | Essai B, 1 scène | Mon programme, 2 yeux |
+|---|---|---|
+| Vulkan, profondeur prévue, absente de la passe | 2 | 4 |
+| Vulkan, dessin prévu pour BGRA, passe en RGBA | 1 | 2 |
+| Vulkan, profondeur déclarée vide puis relue (`READ_AFTER_WRITE`) | 1 | 2 |
+| Vulkan, profondeur déclarée vide puis relue (`WRITE_AFTER_WRITE`) | 1 | 2 |
+| DirectX 11, `Vertex Shader linkage error` | 6 | 12 |
+
+Le compte est le double, pour 2 fois plus de scènes, et les messages sont les mêmes. Les 8 autres erreurs de l'essai B en DirectX 11 parlent d'une texture en cube. Mon programme ne les donne pas : l'exemple utilise le matériau éclairé du kit, le mien un matériau sans lumière.
+
+L'exemple crée aussi son image en RGBA, avec les mêmes erreurs de format que mon programme avant la correction.
+
+Ce que cet essai ne prouve pas : à la fermeture, l'exemple laisse 20 objets non libérés, mon programme 68. Je ne sais pas si la différence vient seulement du deuxième oeil. Et 4 erreurs Vulkan par image restent sans ligne précise.
 
 Règle générale : zéro erreur ne veut rien dire tant qu'on n'a pas vérifié que quelqu'un cherche les erreurs.
