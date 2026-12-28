@@ -169,12 +169,16 @@ namespace interaction {
 		// Puis il descend sur ce qui se trouve dessous : le dessus le plus haut parmi ceux qui sont plus bas que lui.
 		const float32 depart = pose.centre.y + 0.01f;
 		float32 appui = -1.f;
+		bool surJoueur = false; // rien ne se pose sur un client
 		for (usize i = 0; i < solides.Size(); ++i)
-			if (RecouvreAuSol(pose, solides[i]) && Dessus(solides[i]) <= depart && Dessus(solides[i]) > appui) appui = Dessus(solides[i]);
+			if (RecouvreAuSol(pose, solides[i]) && Dessus(solides[i]) <= depart && Dessus(solides[i]) > appui) {
+				appui = Dessus(solides[i]);
+				surJoueur = solides[i].type == "joueur";
+			}
 		pose.centre.y = appui + pose.taille.y * 0.5f;
 		saisie.arrivee = pose.centre;
 		// La place est refusée si l'objet y traverserait un meuble, un mur ou un autre objet.
-		saisie.permis = appui >= 0.f;
+		saisie.permis = appui >= 0.f && !surJoueur;
 		for (usize i = 0; i < solides.Size(); ++i)
 			if (Recouvre(pose, solides[i])) saisie.permis = false;
 		for (usize i = 0; i < salle.Size(); ++i)

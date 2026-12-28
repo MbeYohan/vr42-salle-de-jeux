@@ -433,6 +433,18 @@ namespace {
 		PaveIncline(rond, e.centre, { 0.06f, e.taille.y - 0.06f, 0.06f }, NkMat4f::Identity(), kGris);
 	}
 
+	// Un client assis, en pavés : jambes, cuisses, tronc, bras tendus vers la manette, tête. Il regarde vers x ou z
+	// maximal, le long du grand côté de sa boîte : u va du dos aux pieds, v du sol à la tête, w d'une épaule à l'autre.
+	void Joueur(const Pinceau &p, const piece::Element &e) {
+		for (float32 w : { 0.12f, 0.56f }) { // le côté gauche, puis le droit
+			PartieLongue(p, e, 0.78f, 1.f, 0.f, 0.38f, w, w + 0.32f, kEcran);
+			PartieLongue(p, e, 0.1f, 0.95f, 0.38f, 0.49f, w, w + 0.32f, kEcran);
+			PartieLongue(p, e, 0.3f, 0.7f, 0.6f, 0.66f, w, w + 0.2f, kTapis);
+		}
+		PartieLongue(p, e, 0.05f, 0.36f, 0.49f, 0.82f, 0.f, 1.f, kTapis);
+		PartieLongue(p, e, 0.08f, 0.36f, 0.84f, 1.f, 0.28f, 0.72f, kCarton);
+	}
+
 	// Les télés des cages, accrochées à plus de 2 m, penchent vers le joueur : 22 degrés, relevés sur photo pour
 	// deux d'entre elles (entre 20 et 25). Leur écran regarde vers z minimal.
 	NkMat4f PencheTele(const piece::Element &e) {
@@ -452,6 +464,7 @@ namespace {
 		else if (e.type == "muret") Muret(p, e);
 		else if (e.type == "siege") Siege(p, e);
 		else if (e.type == "volant") Volant(p, e);
+		else if (e.type == "joueur") Joueur(p, e);
 		else if (e.type == "tabouret") Tabouret(p, e);
 		else if (e.type == "climatiseur" || e.type == "climatiseur_allume") Climatiseur(p, e);
 		else if (e.type == "manege_avant") Manege(p, e, 24.f, 0.f);

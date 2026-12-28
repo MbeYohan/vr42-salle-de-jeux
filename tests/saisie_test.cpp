@@ -68,6 +68,18 @@ int main() {
 	Clic(s, place.x, -3.25f, Centre("manette2"));
 	Verifie(Clic(s, -4.27f, 1.00f, { -4.27f, 0.f, 0.30f }) && math::NkFabs(Centre("manette2").y - 0.033f) < 0.001f, "lachee au sol : elle repose dessus");
 
+	// Rien ne se pose sur un client assis. Le même volume, s'il est un meuble, accepte la manette : c'est bien le type qui décide.
+	Verifie(Clic(s, -4.27f, 1.00f, Centre("manette2")), "manette reprise au sol");
+	const NkVec3f tete = { -4.27f, 1.70f, 1.60f }, main = { -4.60f, 1.60f, 1.60f }, versLeBas = { 0.f, -1.f, 0.f };
+	for (const char *type : { "meuble", "joueur" }) {
+		solides.PushBack({ type, "volume", { -4.60f, 0.65f, 1.60f }, { 0.45f, 1.30f, 0.70f } });
+		interaction::Viser(solides, salle, tete, main, versLeBas, s);
+		const bool joueur = solides[solides.Size() - 1].type == "joueur";
+		Verifie(s.permis != joueur, joueur ? "sur un client assis : refusee" : "sur un meuble de meme taille : permise");
+		solides.PopBack();
+	}
+	Verifie(Clic(s, -4.27f, 1.00f, { -4.27f, 0.f, 0.30f }), "reposee au sol");
+
 	// La main de l'autre côté d'un mur : la tête à 20 cm du mur du comptoir, la main à 40 cm.
 	interaction::Saisie m;
 	piece::Element &test = salle[0];
