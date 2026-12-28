@@ -1,0 +1,8 @@
+# Les clients assis, ajoutes a data/salle.txt pendant l'etude et avec --joueurs. Meme format, en metres.
+# Taille et place choisies, pas mesurees : un adulte assis de 0.45 de large et 1.30 de haut, 0.70 du dos aux pieds.
+# Poste 3 : la rangee face a la tele 3. Les postes 1 et 2 restent vides, c'est eux qu'on prepare.
+joueur joueur_poste3_1 -3.090 0.650 -1.375 0.700 1.300 0.450
+joueur joueur_poste3_2 -3.090 0.650 -0.625 0.700 1.300 0.450
+# Hall : deux clients qui attendent, face a l'entree
+joueur joueur_hall_1 -6.375 0.650 0.480 0.450 1.300 0.700
+joueur joueur_hall_2 -7.125 0.650 0.480 0.450 1.300 0.700

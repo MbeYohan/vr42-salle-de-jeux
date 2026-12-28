@@ -15,6 +15,7 @@
 //   --metre      montre le mètre virtuel dès le départ (sinon, touche M)
 //   --entrainement   une minute dans une pièce vide, avant un essai de l'étude
 //   --etude P1 --essai 1 --mode continu   un essai de l'étude, voir docs/PROTOCOLE.md
+//   --joueurs    ajoute les clients assis de data/joueurs.txt, toujours là pendant un essai de l'étude
 //   --pbr        calcule la lumière à chaque pixel au lieu de la lumière peinte (pour mesurer son coût)
 // Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
 
@@ -436,6 +437,9 @@ int nkmain(const NkEntryState &state) {
 	if (etudie && !etude::Preparer(kEssais, LireMot(state, "--etude"), LireMot(state, "--essai"), LireMot(state, "--mode"), essai)) return 9;
 	if (protocole) metreVisible = false;
 	if (!piece::Charger(entrainement ? "data/entrainement.txt" : "data/salle.txt", salle)) return 6;
+	// Pendant l'étude, des clients sont déjà assis : ce sont des obstacles comme les autres.
+	const bool joueurs = etudie || (LireDrapeau(state, "--joueurs") && !entrainement);
+	if (joueurs && !piece::Charger("data/joueurs.txt", salle)) return 6;
 	logger.Infof("[VR42] salle : %llu elements charges\n", (unsigned long long)salle.Size());
 	if (!entrainement) VerifierCotes(salle);
 	const NkVector<piece::Obstacle> obstacles = piece::Obstacles(salle);
