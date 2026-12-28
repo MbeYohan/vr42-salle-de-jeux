@@ -143,3 +143,17 @@ Option B : compter le début de chaque contact. Le nombre ne dépend plus de l'�
 Raison : on veut savoir combien de fois la personne s'est cognée. Ma première version finissait le contact dès qu'un pas passait. `TestEtude` a montré son défaut : glisser le long d'une porte comptait 2 collisions, parce qu'un pas passe parfois entre deux refus. D'où les 0.3 s. Le prix : se cogner 2 fois en moins de 0.3 s ne compte qu'une fois.
 
 Ce qui peut mentir : la fin de l'essai. Le programme acceptait de poser une manette à cheval sur le bord de l'étagère, mais l'étude ne la comptait pas comme posée. La personne aurait cru avoir fini, et le chrono aurait continué. Elle compte maintenant comme posée, et mal placée.
+
+### Asseoir les joueurs là où la tâche reste faisable
+
+Choix : 4 clients assis, 2 au poste 3 et 2 dans le hall. Ils sont dans `data/joueurs.txt`, ajouté à la salle pendant l'étude ou avec `--joueurs`. Je l'ai décidé le 28 décembre.
+
+Option A : les mettre dans `data/salle.txt`. Un seul fichier, mais la salle d'Ernest à l'ouverture est vide : ils ne seraient pas à leur place.
+
+Option B : un fichier à part. La salle mesurée reste la salle mesurée.
+
+Raison : les clients ne sont pas un relevé. Leur taille est choisie, un adulte de 0.45 de large, 1.30 de haut assis et 0.70 du dos aux pieds. Je laisse vides les postes 1 et 2, ceux que la personne prépare. Au poste 3, les jambes ferment le passage devant la télé : il reste 27 cm, et le joueur en prend 40. Le programme n'a reçu aucune règle de déplacement en plus : un client est une boîte de la salle, `PositionLibre` la refuse comme un meuble.
+
+Ce qui peut mentir : un client pourrait rendre la tâche impossible sans qu'on le voie. `TestDeplacement` refait donc tout son parcours avec eux : le tiroir et les étagères des télés 1 et 2 restent accessibles, et aucun des 89 424 déplacements essayés ne traverse un obstacle. Autre piège : une manette pouvait se poser sur la tête d'un client. C'est refusé, et `TestSaisie` le vérifie.
+
+![Les joueurs du poste 3 vus de l'entrée, puis ceux du hall](docs/images/joueurs-assis.png)

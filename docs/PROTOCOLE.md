@@ -4,7 +4,7 @@ Nous comparons deux modes de déplacement, le déplacement continu et le saut, s
 
 Ce protocole est commité avant la première passation. Nous ne le modifions plus ensuite. Une erreur découverte pendant les passations s'écrit dans docs/ETUDE.md, comme erreur, sans retoucher ce fichier. Le hash du commit de ce protocole sera noté dans docs/ETUDE.md.
 
-Version précisée le 27 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai et le compte des collisions.
+Version précisée les 27 et 28 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai, le compte des collisions et la place des joueurs assis.
 
 ## Ce que nous cherchons à savoir
 
@@ -42,6 +42,8 @@ Même départ pour chaque essai : debout à l'entrée de la salle, tourné vers 
 
 La tâche : 4 manettes PS5 sont dans le tiroir du comptoir. Leurs 4 places sont marquées en bleu, 2 sous la télé 1 et 2 sous la télé 2. N'importe quelle manette va à n'importe quelle place.
 
+4 joueurs sont assis, toujours aux mêmes places : 2 au poste 3 et 2 dans le hall. Ils ne bougent pas. Les postes 1 et 2 sont vides, puisque la personne les prépare.
+
 Les commandes, dans l'ordre des étapes :
 
 ```
@@ -53,7 +55,7 @@ L'entraînement se ferme seul après 1 minute. L'essai se ferme seul 3 secondes 
 
 ## La consigne, lue mot pour mot
 
-« Tu es dans une salle de jeux qui va ouvrir. Le matériel des postes est rangé dans la salle. Ton travail : prendre chaque objet là où il est rangé et le poser à sa place, à son poste. Le chrono démarre quand tu bouges pour la première fois et s'arrête quand le dernier objet est posé. Va aussi vite que tu peux, sans te presser au point de mal poser. Tu peux arrêter à tout moment si tu ne te sens pas bien. »
+« Tu es dans une salle de jeux qui vient d'ouvrir. Des clients sont déjà assis. Le matériel des postes est rangé dans la salle. Ton travail : prendre chaque objet là où il est rangé et le poser à sa place, à son poste. Le chrono démarre quand tu bouges pour la première fois et s'arrête quand le dernier objet est posé. Va aussi vite que tu peux, sans te presser au point de mal poser. Tu peux arrêter à tout moment si tu ne te sens pas bien. »
 
 Ce que nous ne disons pas : quel mode nous pensons le meilleur, l'ordre dans lequel préparer les postes, le temps des autres personnes.
 

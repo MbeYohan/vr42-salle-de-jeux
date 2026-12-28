@@ -44,7 +44,7 @@ Les erreurs sont les lignes `[ERR]` du dernier fichier de `logs/`. Il en reste 1
 .\Build\Bin\Release-Windows\VR42\VR42.exe --etude P1 --essai 1 --mode continu
 ```
 
-La première commande ouvre une pièce vide pendant 1 minute. La seconde lance un essai chronométré et ajoute sa ligne à `etude/essais.csv`. Un essai déjà fait est refusé. Le mode `saut` est refusé tant qu'il n'est pas écrit. Les règles sont dans docs/PROTOCOLE.md.
+Pendant un essai, 4 clients sont assis dans la salle. `--joueurs` les montre aussi hors de l'étude. La première commande ouvre une pièce vide pendant 1 minute. La seconde lance un essai chronométré et ajoute sa ligne à `etude/essais.csv`. Un essai déjà fait est refusé. Le mode `saut` est refusé tant qu'il n'est pas écrit. Les règles sont dans docs/PROTOCOLE.md.
 
 ## Vérifier
 
