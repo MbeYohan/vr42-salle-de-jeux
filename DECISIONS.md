@@ -157,3 +157,19 @@ Raison : les clients ne sont pas un relevé. Leur taille est choisie, un adulte 
 Ce qui peut mentir : un client pourrait rendre la tâche impossible sans qu'on le voie. `TestDeplacement` refait donc tout son parcours avec eux : le tiroir et les étagères des télés 1 et 2 restent accessibles, et aucun des 89 424 déplacements essayés ne traverse un obstacle. Autre piège : une manette pouvait se poser sur la tête d'un client. C'est refusé, et `TestSaisie` le vérifie.
 
 ![Les joueurs du poste 3 vus de l'entrée, puis ceux du hall](docs/images/joueurs-assis.png)
+
+### Sauter en lâchant E, et couper la marche pendant l'étude
+
+Choix : tenir E montre un disque au sol, vert ou rouge, et lâcher E fait sauter. Pendant un essai en mode saut, ZQSD ne fait plus rien. Je l'ai décidé le 29 décembre, en branchant le saut écrit par mon binôme.
+
+Option A : sauter dès qu'on appuie. Un geste de moins, mais la personne découvre après coup qu'elle a mal visé.
+
+Option B : montrer le point, puis sauter quand on lâche. On corrige sa visée avant.
+
+Raison : l'étude compare deux déplacements, pas la chance de la première visée. Mon binôme proposait la touche Espace. Le simulateur s'en sert déjà pour monter la tête, donc j'ai pris E. J'ai aussi bloqué Espace et C pendant l'étude, dans les deux modes : une personne qui monte verrait par-dessus les meubles.
+
+La règle du point caché est de mon binôme. `PositionLibre` ne regarde que l'arrivée, et le sol derrière un mur est libre. Sur sa grille de 16 761 points, elle seule aurait permis 10 036 sauts à travers un mur ou un meuble.
+
+Ce qui peut mentir : la distance. Sans la longueur des sauts, tout essai en mode saut donnerait 0 m. Elle est donc comptée. `TestEtude` fait le trajet entier en 10 sauts, de l'entrée au tiroir puis aux télés 1 et 2, avec les joueurs assis : 29.171 m.
+
+![Le disque vert : on arrivera là en lâchant E](docs/images/saut.png)
