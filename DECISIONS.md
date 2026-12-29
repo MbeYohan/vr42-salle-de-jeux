@@ -175,3 +175,15 @@ La règle du point caché est de mon binôme. `PositionLibre` ne regarde que l'a
 Ce qui peut mentir : la distance. Sans la longueur des sauts, tout essai en mode saut donnerait 0 m. Elle est donc comptée. `TestEtude` fait le trajet entier en 10 sauts, de l'entrée au tiroir puis aux télés 1 et 2, avec les joueurs assis : 29.171 m.
 
 ![Le disque vert : on arrivera là en lâchant E](docs/images/saut.png)
+
+### Mener chaque passation avec un script
+
+Choix : `etude/passation.py` pose les questions, lance l'entraînement et l'essai de chaque mode, puis note l'inconfort. Je l'ai décidé le 29 décembre, avant la première passation.
+
+Option A : taper les 4 commandes et remplir les fichiers à la main. Rien à écrire, mais une erreur d'ordre ou de rang perd les données d'une personne, et elle ne peut pas recommencer : elle connaît la salle.
+
+Option B : un script Python, sans bibliothèque. Il lit la consigne dans `docs/PROTOCOLE.md`, donc la phrase lue est celle du protocole.
+
+Raison : 6 personnes, 2 modes et 4 lancements chacune font 24 occasions de se tromper. Le script reprend où il s'est arrêté, et la personne ne voit pas ses résultats dans le terminal.
+
+Ce qui peut mentir : un programme qui change entre deux personnes. Les temps se suivraient dans le même tableau sans venir de la même version. Le script calcule une empreinte de `VR42.exe` et des fichiers de la salle, l'écrit avec chaque personne et prévient si elle change. Mon premier essai se trompait aussi de phrase : « Saut : » est écrit deux fois dans le protocole, et il lisait la définition du mode au lieu de la commande. `passation_test.py` l'a montré.

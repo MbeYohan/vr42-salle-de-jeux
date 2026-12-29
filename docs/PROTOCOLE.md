@@ -4,7 +4,7 @@ Nous comparons deux modes de déplacement, le déplacement continu et le saut, s
 
 Ce protocole est commité avant la première passation. Nous ne le modifions plus ensuite. Une erreur découverte pendant les passations s'écrit dans docs/ETUDE.md, comme erreur, sans retoucher ce fichier. Le hash du commit de ce protocole sera noté dans docs/ETUDE.md.
 
-Version précisée les 27, 28 et 29 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai, le compte des collisions, la place des joueurs assis et les règles du saut.
+Version précisée les 27, 28 et 29 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai, le compte des collisions, la place des joueurs assis, les règles du saut et le script qui mène la passation.
 
 ## Ce que nous cherchons à savoir
 
@@ -30,7 +30,7 @@ Chaque personne accepte oralement, avant de commencer, que ses résultats soient
 
 ## Le déroulement d'une passation
 
-Durée prévue : 20 à 30 minutes. Toutes les passations se font sur la même machine, celle de Yohan (Acer Nitro AN515-57, écran à 144 Hz, voir MESURES.md), dans le simulateur, sans casque. Même machine, même écran et même version du programme pour toutes les personnes : un temps mesuré sur une autre machine ne se compare pas. Nous notons le commit du programme utilisé.
+Durée prévue : 20 à 30 minutes. Toutes les passations se font sur la même machine, celle de Yohan (Acer Nitro AN515-57, écran à 144 Hz, voir MESURES.md), dans le simulateur, sans casque. Même machine, même écran et même version du programme pour toutes les personnes : un temps mesuré sur une autre machine ne se compare pas. Le backend est toujours Vulkan. Nous notons le commit et une empreinte du programme et des fichiers de la salle : si elle change d'une personne à l'autre, le script nous prévient.
 
 1. Nous lisons la consigne (plus bas), mot pour mot.
 2. Premier mode : 1 minute d'entraînement libre dans une pièce vide, sans objets, pour apprendre les commandes de ce mode. Puis l'essai chronométré dans la salle de jeux.
@@ -46,7 +46,13 @@ La tâche : 4 manettes PS5 sont dans le tiroir du comptoir. Leurs 4 places sont 
 
 4 joueurs sont assis, toujours aux mêmes places : 2 au poste 3 et 2 dans le hall. Ils ne bougent pas. Les postes 1 et 2 sont vides, puisque la personne les prépare.
 
-Les commandes, dans l'ordre des étapes :
+Un script mène les 5 étapes dans l'ordre et pose les questions :
+
+```
+python etude/passation.py P1
+```
+
+Pour chaque mode, il lance l'entraînement, puis l'essai :
 
 ```
 .\Build\Bin\Release-Windows\VR42\VR42.exe --entrainement --mode continu
@@ -91,9 +97,9 @@ Nous notons à la main, pour chaque essai :
 ## Les données
 
 Toutes les données brutes vont dans le dossier etude/ du dépôt, telles quelles, fautes comprises, jamais lissées :
-- etude/essais.csv : une ligne par essai (personne, rang de l'essai, mode, temps, collisions, objets mal posés, distance, sauts, abandon, image médiane, images lentes, inconfort). Le programme écrit la ligne, nous ajoutons l'inconfort à la main. Si le fichier est ouvert ailleurs, la ligne va dans etude/essais-secours.csv ;
+- etude/essais.csv : une ligne par essai (personne, rang de l'essai, mode, temps, collisions, objets mal posés, distance, sauts, abandon, image médiane, images lentes, inconfort). Le programme écrit la ligne, le script y ajoute la note d'inconfort que donne la personne. Si le fichier est ouvert ailleurs, la ligne va dans etude/essais-secours.csv ;
 - etude/chemins/ : un fichier de positions horodatées par essai, P1-1.csv pour le premier essai de P1 ;
-- etude/personnes.csv : les renseignements notés avant chaque passation ;
+- etude/personnes.csv : les renseignements notés avant chaque passation, la date, qui l'a menée, le commit et l'empreinte du programme ;
 - etude/notes.md : ce que la personne a dit et ce qui s'est passé d'inattendu.
 
 Un essai raté (programme qui plante, ralentissement, interruption extérieure) reste dans les données avec une note. Nous ne le refaisons pas sans l'écrire.
