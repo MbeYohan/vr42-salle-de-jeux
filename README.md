@@ -40,6 +40,12 @@ Les erreurs sont les lignes `[ERR]` du dernier fichier de `logs/`. Il en reste 1
 ## L'étude
 
 ```
+python etude/passation.py P1
+```
+
+Ce script mène la passation d'une personne : les questions, puis pour chaque mode l'entraînement, l'essai et la note d'inconfort. Avec `P9`, c'est une répétition : tout s'écrit dans `logs/repetition`. Il faut Python 3, sans rien installer d'autre. Il lance ces deux commandes, qui marchent aussi seules :
+
+```
 .\Build\Bin\Release-Windows\VR42\VR42.exe --entrainement --mode continu
 .\Build\Bin\Release-Windows\VR42\VR42.exe --etude P1 --essai 1 --mode continu
 ```
@@ -56,6 +62,7 @@ Pendant un essai, 4 clients sont assis dans la salle. `--joueurs` les montre aus
 .\Build\Bin\Release-Windows\TestEtude\TestEtude.exe
 .\Build\Bin\Release-Windows\TestSaut\TestSaut.exe
 .\Build\Bin\Release-Windows\TestInterface\TestInterface.exe
+python tests/passation_test.py
 ```
 
-À lancer depuis la racine du dépôt. Le premier test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle. Le deuxième prend les 4 manettes dans le tiroir, les pose à leur place, allume une télé et un climatiseur avec leur télécommande, puis essaie ce qui doit être refusé. Le troisième vérifie le temps payé, ses panneaux et ses bips. Le quatrième enregistre et recharge la salle, puis abîme le fichier de toutes les façons : il doit être refusé. Le cinquième vérifie le chrono, les collisions et la fin d'un essai de l'étude ; ses 4 lignes `[ERR]` sont des refus voulus. `TestSaut` vérifie le saut et le fichier du chemin. Le dernier vérifie le panneau lisible et le son placé.
+À lancer depuis la racine du dépôt. Le premier test cherche toutes les places accessibles depuis l'entrée, puis pousse le joueur dans tous les sens : il ne doit traverser aucun obstacle. Le deuxième prend les 4 manettes dans le tiroir, les pose à leur place, allume une télé et un climatiseur avec leur télécommande, puis essaie ce qui doit être refusé. Le troisième vérifie le temps payé, ses panneaux et ses bips. Le quatrième enregistre et recharge la salle, puis abîme le fichier de toutes les façons : il doit être refusé. Le cinquième vérifie le chrono, les collisions et la fin d'un essai de l'étude ; ses 4 lignes `[ERR]` sont des refus voulus. `TestSaut` vérifie le saut et le fichier du chemin. `TestInterface` vérifie le panneau lisible et le son placé. `passation_test.py` essaie le script de l'étude avec un faux programme.
