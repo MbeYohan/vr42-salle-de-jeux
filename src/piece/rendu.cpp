@@ -39,6 +39,8 @@ namespace {
 		NkMeshHandle pied;
 		NkMeshHandle galette;
 		NkMeshHandle anneau;
+		NkMeshHandle membre;
+		NkMeshHandle boule;
 	};
 
 	// Un cube d'un mètre centré sur l'origine : 6 faces, 4 sommets et 2 triangles par face.
@@ -164,6 +166,21 @@ namespace {
 			profil.PushBack({ 0.44f + 0.06f * math::NkCos(a), 0.5f * math::NkSin(a), 1.f });
 		}
 		return CreerForme(maillages, profil, "anneau");
+	}
+
+	// Une forme de hauteur 1 et de rayon 0.5, aux deux bouts arrondis. bout est la part de la hauteur que prend chaque
+	// arrondi : 0.5 donne une boule, moins donne un bras ou une jambe.
+	NkMeshHandle CreerArrondi(NkMeshSystem *maillages, float32 bout, const char *nom) {
+		NkVector<PointProfil> profil;
+		const int32 kPas = 6;
+		for (int32 cote = -1; cote <= 1; cote += 2) { // le bout du bas, puis celui du haut
+			for (int32 i = 0; i <= kPas; ++i) {
+				if (cote > 0 && i == 0 && bout == 0.5f) continue; // sur une boule, les deux arrondis se touchent
+				const float32 a = 0.5f * math::NK_PI_F * (float32)(cote < 0 ? kPas - i : i) / kPas;
+				profil.PushBack({ 0.5f * math::NkCos(a), (float32)cote * (0.5f - bout + bout * math::NkSin(a)), 1.f });
+			}
+		}
+		return CreerForme(maillages, profil, nom);
 	}
 
 	// Un pavé plein. rugosite : 0 = miroir, 1 = mat.
@@ -433,16 +450,69 @@ namespace {
 		PaveIncline(rond, e.centre, { 0.06f, e.taille.y - 0.06f, 0.06f }, NkMat4f::Identity(), kGris);
 	}
 
-	// Un client assis, en pavés : jambes, cuisses, tronc, bras tendus vers la manette, tête. Il regarde vers x ou z
-	// maximal, le long du grand côté de sa boîte : u va du dos aux pieds, v du sol à la tête, w d'une épaule à l'autre.
+	// Ce qui distingue un client d'un autre. Aucune couleur des repères (jaune, vert, rouge, bleu vif) : un habit ne
+	// doit pas ressembler à un signal.
+	struct Tenue {
+		const char *nom; // celui de data/joueurs.txt
+		NkVec3f peau, haut, bas, chaussures;
+		bool casquette, telephone;
+	};
+	const Tenue kTenues[4] = {
+		{ "joueur_poste3_1", { 0.36f, 0.22f, 0.14f }, { 0.45f, 0.12f, 0.18f }, { 0.13f, 0.17f, 0.28f }, kBlanc, false, false },
+		{ "joueur_poste3_2", { 0.46f, 0.29f, 0.19f }, { 0.80f, 0.74f, 0.64f }, kNoir, kGris, true, false },
+		{ "joueur_hall_1", { 0.42f, 0.26f, 0.17f }, { 0.36f, 0.24f, 0.48f }, { 0.13f, 0.17f, 0.28f }, kBlanc, false, true },
+		{ "joueur_hall_2", { 0.33f, 0.20f, 0.13f }, { 0.34f, 0.42f, 0.52f }, { 0.44f, 0.38f, 0.28f }, kNoir, false, false },
+	};
+
+	// Un client assis. Il regarde vers x ou z maximal, le long du grand côté de sa boîte. Son corps est décrit par ses
+	// articulations, en mètres : u du dos vers les pieds, v du sol vers la tête, w du milieu vers sa droite.
+	// Il est dessiné pour une boîte de 0.70 sur 1.30 sur 0.45 et ne doit pas en sortir : c'est elle qui arrête le joueur.
 	void Joueur(const Pinceau &p, const piece::Element &e) {
-		for (float32 w : { 0.12f, 0.56f }) { // le côté gauche, puis le droit
-			PartieLongue(p, e, 0.78f, 1.f, 0.f, 0.38f, w, w + 0.32f, kEcran);
-			PartieLongue(p, e, 0.1f, 0.95f, 0.38f, 0.49f, w, w + 0.32f, kEcran);
-			PartieLongue(p, e, 0.3f, 0.7f, 0.6f, 0.66f, w, w + 0.2f, kTapis);
+		const Tenue *t = &kTenues[0];
+		for (const Tenue &tenue : kTenues)
+			if (e.nom == tenue.nom) t = &tenue;
+		const bool versX = e.taille.x > e.taille.z;
+		const NkVec3f haut = { 0.f, 1.f, 0.f }, avant = versX ? NkVec3f(1.f, 0.f, 0.f) : NkVec3f(0.f, 0.f, 1.f);
+		const NkVec3f droite = avant.Cross(haut);
+		const NkVec3f dos = e.centre - haut * (e.taille.y * 0.5f) - avant * (0.5f * (versX ? e.taille.x : e.taille.z));
+		const auto point = [&](float32 u, float32 v, float32 w) { return dos + avant * u + haut * v + droite * w; };
+		Pinceau rond = p;
+		// Une partie droite et ronde : u, v, w sont son centre, puis viennent ses tailles dans les mêmes directions.
+		const auto partie = [&](NkMeshHandle forme, const NkVec3f &c, const NkVec3f &taille, const NkVec3f &teinte) {
+			rond.cube = forme;
+			Pave(rond, point(c.x, c.y, c.z), versX ? taille : NkVec3f(taille.z, taille.y, taille.x), teinte);
+		};
+		// Un membre va d'une articulation à l'autre. L'axe y de la forme suit l'os, l'axe z regarde vers le haut ou vers
+		// l'avant : c'est la face la plus éclairée.
+		const auto membre = [&](const NkVec3f &a, const NkVec3f &b, float32 epaisseur, const NkVec3f &teinte) {
+			const NkVec3f debut = point(a.x, a.y, a.z), fin = point(b.x, b.y, b.z), os = fin - debut;
+			const NkVec3f y = os.Normalized(), x = (droite - y * droite.Dot(y)).Normalized();
+			rond.cube = p.membre;
+			PaveIncline(rond, (debut + fin) * 0.5f, { epaisseur, os.Len() + epaisseur, epaisseur }, NkMat4f(x, y, x.Cross(y)), teinte);
+		};
+
+		partie(p.membre, { 0.16f, 0.56f, 0.f }, { 0.22f, 0.17f, 0.33f }, t->bas);	// le bassin
+		partie(p.membre, { 0.155f, 0.79f, 0.f }, { 0.21f, 0.48f, 0.35f }, t->haut); // le tronc
+		membre({ 0.165f, 1.f, 0.f }, { 0.175f, 1.08f, 0.f }, 0.09f, t->peau);		// le cou
+		partie(p.boule, { 0.19f, 1.17f, 0.f }, { 0.19f, 0.24f, 0.16f }, t->peau);
+		partie(p.boule, { 0.170f, 1.205f, 0.f }, { 0.19f, 0.19f, 0.180f }, t->casquette ? t->bas : kNoir); // cheveux ou casquette
+		if (t->casquette) partie(p.boule, { 0.27f, 1.225f, 0.f }, { 0.17f, 0.03f, 0.15f }, t->bas); // sa visière
+
+		for (float32 w : { -1.f, 1.f }) { // le côté gauche, puis le droit
+			partie(p.boule, { 0.275f, 1.175f, 0.030f * w }, { 0.014f, 0.016f, 0.018f }, kNoir); // l'oeil
+			membre({ 0.16f, 0.555f, 0.085f * w }, { 0.615f, 0.545f, 0.105f * w }, 0.14f, t->bas);
+			membre({ 0.615f, 0.51f, 0.105f * w }, { 0.60f, 0.10f, 0.105f * w }, 0.105f, t->bas);
+			membre({ 0.52f, 0.045f, 0.10f * w }, { 0.65f, 0.045f, 0.115f * w }, 0.09f, t->chaussures);
+
+			// La main droite tient un téléphone devant le visage, sinon les mains sont posées sur les cuisses.
+			const bool leve = t->telephone && w > 0.f;
+			const NkVec3f coude = { 0.25f, 0.71f, 0.175f * w };
+			const NkVec3f main = leve ? NkVec3f(0.43f, 0.87f, 0.07f) : NkVec3f(0.48f, 0.645f, 0.11f * w);
+			membre({ 0.16f, 0.925f, 0.155f * w }, coude, 0.095f, t->haut); // la manche
+			membre(coude, main, 0.07f, t->peau);
+			partie(p.boule, main, { 0.11f, 0.07f, 0.08f }, t->peau);
+			if (leve) partie(p.cube, main + NkVec3f(0.f, 0.075f, -0.01f), { 0.012f, 0.14f, 0.07f }, kNoir);
 		}
-		PartieLongue(p, e, 0.05f, 0.36f, 0.49f, 0.82f, 0.f, 1.f, kTapis);
-		PartieLongue(p, e, 0.08f, 0.36f, 0.84f, 1.f, 0.28f, 0.72f, kCarton);
 	}
 
 	// Les télés des cages, accrochées à plus de 2 m, penchent vers le joueur : 22 degrés, relevés sur photo pour
@@ -552,6 +622,8 @@ namespace piece {
 		oeil.pied = CreerPied(oeil.moteur->GetMeshSystem());
 		oeil.galette = CreerGalette(oeil.moteur->GetMeshSystem());
 		oeil.anneau = CreerAnneau(oeil.moteur->GetMeshSystem());
+		oeil.membre = CreerArrondi(oeil.moteur->GetMeshSystem(), 0.2f, "membre");
+		oeil.boule = CreerArrondi(oeil.moteur->GetMeshSystem(), 0.5f, "boule");
 		if (!pbr) {
 			NkMaterialSystem *materiaux = oeil.moteur->GetMaterials();
 			oeil.materiau = materiaux->CreateInstance(materiaux->DefaultUnlit())->GetHandle();
@@ -589,7 +661,7 @@ namespace piece {
 		r3d->SetIBLStrength(0.3f);
 
 		r3d->BeginScene(scene);
-		const Pinceau p = { r3d, oeil.cube, oeil.materiau, oeil.coque, oeil.pied, oeil.galette, oeil.anneau };
+		const Pinceau p = { r3d, oeil.cube, oeil.materiau, oeil.coque, oeil.pied, oeil.galette, oeil.anneau, oeil.membre, oeil.boule };
 		Pave(p, { -6.62f, -0.01f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kSol, 0.25f);
 		Pave(p, { -6.62f, 2.51f, 0.85f }, { 13.3f, 0.02f, 9.4f }, kBlanc, 0.9f);
 		for (usize i = 0; i < salle.Size(); ++i) Dessiner(p, salle[i]);

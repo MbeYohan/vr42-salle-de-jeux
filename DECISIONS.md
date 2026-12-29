@@ -156,7 +156,9 @@ Raison : les clients ne sont pas un relevé. Leur taille est choisie, un adulte 
 
 Ce qui peut mentir : un client pourrait rendre la tâche impossible sans qu'on le voie. `TestDeplacement` refait donc tout son parcours avec eux : le tiroir et les étagères des télés 1 et 2 restent accessibles, et aucun des 89 424 déplacements essayés ne traverse un obstacle. Autre piège : une manette pouvait se poser sur la tête d'un client. C'est refusé, et `TestSaisie` le vérifie.
 
-![Les joueurs du poste 3 vus de l'entrée, puis ceux du hall](docs/images/joueurs-assis.png)
+Le 29 décembre, j'ai refait leur dessin : un membre arrondi par os, une tête ronde, une tenue par client. Leurs boîtes n'ont pas bougé, donc les obstacles de l'étude sont les mêmes. Un corps qui dépasse de sa boîte mentirait, puisqu'on passerait au travers : j'ai vérifié que les 77 parties calculées tiennent dedans. Aucune manette dans leurs mains, un participant essaierait de la prendre. Les habits évitent le jaune, le vert et le bleu vif, qui sont les couleurs des repères. Prix sur mon Acer Nitro (Intel UHD, Vulkan) : le travail médian par image passe de 1.139 à 1.234 ms, le temps d'image reste à 6.9 ms.
+
+![Les joueurs du poste 3, puis ceux du hall, vus de face](docs/images/joueurs-assis.png)
 
 ### Sauter en lâchant E, et couper la marche pendant l'étude
 
