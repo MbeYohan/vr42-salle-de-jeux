@@ -506,6 +506,11 @@ namespace {
 		}
 		else if (e.type == "place" || e.type == "pointeur") Pave(p, e.centre, e.taille, kRepere);
 		else if (e.type == "place_remplie" || e.type == "pose_permise") Pave(p, e.centre, e.taille, kPermis);
+		else if (e.type == "saut_permis" || e.type == "saut_refuse") { // un disque au sol, large comme le joueur
+			Pinceau rond = p;
+			rond.cube = p.galette;
+			PaveIncline(rond, e.centre, e.taille, NkMat4f::Identity(), e.type == "saut_permis" ? kPermis : kRefuse);
+		}
 		else if (e.type == "pose_refusee") Pave(p, e.centre, e.taille, kRefuse);
 		else if (e.type == "fauteuil") Fauteuils(p, e);
 		else if (e.type == "cage" || e.type == "cage_cote") Cage(p, e);

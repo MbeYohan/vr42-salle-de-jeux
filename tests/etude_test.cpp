@@ -6,6 +6,7 @@
 #include "NKFileSystem/NkFile.h"
 #include "etude/etude.h"
 #include "interaction/deplacement.h"
+#include "interaction/saut.h"
 
 using namespace nkentseu;
 using math::NkVec3f;
@@ -24,6 +25,16 @@ namespace {
 			corps = interaction::Avancer(obstacles, corps, pas);
 			etude::Suivre(e, 0.01, pas, corps - avant);
 		}
+	}
+	// Comme src/main.cpp : une image sans marcher, puis un saut vers ce point. Vrai s'il est fait.
+	bool SauterVers(etude::Essai &e, const NkVector<piece::Obstacle> &obstacles, NkVec3f &corps, float32 x, float32 z) {
+		const NkVec3f rien = { 0.f, 0.f, 0.f };
+		etude::Suivre(e, 0.01, rien, rien);
+		NkVec3f arrivee;
+		const bool fait = interaction::Sauter(obstacles, corps, { x, 0.f, z }, arrivee) == interaction::ResultatSaut::Fait;
+		etude::NoterSaut(e, !fait, corps.Distance(arrivee));
+		corps = arrivee;
+		return fait;
 	}
 }
 
@@ -59,6 +70,27 @@ int main() {
 	Verifie(c.collisions == 2, "reculer puis revenir : 2 collisions");
 	Marcher(c, obstacles, mur, { -0.7f, 0.f, 0.7f }, 10);
 	Verifie(c.collisions == 2, "glisser le long sans la quitter : toujours 2");
+
+	// Le mode saut, avec les joueurs assis : de l'entrée au tiroir, puis aux télés 1 et 2, sans marcher.
+	NkVector<piece::Element> pleine = salle;
+	if (!piece::Charger("data/joueurs.txt", pleine)) return 1;
+	const NkVector<piece::Obstacle> occupee = piece::Obstacles(pleine);
+	etude::Essai s1;
+	Verifie(etude::Preparer(kFichier, "P2", "1", "saut", s1), "P2, essai 1, saut : accepte");
+	NkVec3f tete = { -4.27f, 1.7f, 2.9f };
+	Verifie(!SauterVers(s1, occupee, tete, -4.27f, 4.5f) && s1.commence && s1.collisions == 1 && s1.sauts == 0 && s1.distance == 0.f && tete.z == 2.9f,
+			"saut dehors, a travers la porte : refuse, 1 collision, le chrono part");
+	Verifie(!SauterVers(s1, occupee, tete, -3.09f, -0.625f) && s1.collisions == 2, "saut sur un joueur assis : refuse, 2 collisions");
+	const float32 etapes[8][2] = { { -5.80f, 1.50f }, { -0.90f, 2.40f }, { -0.30f, 0.40f }, { -1.95f, 0.25f }, // le tiroir
+								   { -0.40f, 0.30f }, { -0.70f, 2.40f }, { -5.50f, 1.10f }, { -6.50f, -3.60f } };
+	int32 faits = 0;
+	for (const auto &p : etapes) faits += SauterVers(s1, occupee, tete, p[0], p[1]) ? 1 : 0;
+	faits += SauterVers(s1, occupee, tete, -3.45f, -3.25f) ? 1 : 0;  // devant la télé 1
+	faits += SauterVers(s1, occupee, tete, -5.30f, -3.25f) ? 1 : 0; // devant la télé 2
+	std::printf("en saut : %d sauts, %.3f m, %.3f s\n", (int)s1.sauts, (double)s1.distance, s1.temps);
+	Verifie(faits == 10 && s1.sauts == 10 && s1.collisions == 2, "le tiroir et les 2 teles s'atteignent en sautant : 10 sauts, aucun refus de plus");
+	Verifie(s1.distance > 20.f, "la distance compte la longueur des sauts");
+	Verifie(math::NkFabs(s1.temps - 0.11) < 1e-9, "le chrono tourne depuis le premier saut demande");
 
 	// La fin : les 4 manettes sur une étagère, bien ou mal posées.
 	interaction::Saisie s;

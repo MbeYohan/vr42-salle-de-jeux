@@ -29,7 +29,6 @@ namespace etude {
 		if (personne.Size() != 2 || personne[0] != 'P' || personne[1] < '1' || personne[1] > '9') return Refuser("--etude attend P1 a P9");
 		if (!rang.ToInt(essai.rang) || essai.rang < 1) return Refuser("--essai attend 1 pour le premier essai, 2 pour le second");
 		if (mode != "continu" && mode != "saut") return Refuser("--mode attend continu ou saut");
-		if (mode == "saut") return Refuser("le saut n'est pas encore dans le programme");
 		if (!NkFile::Exists(chemin)) return true;
 		NkFile fichier;
 		if (!fichier.Open(chemin)) return Refuser("etude/essais.csv ne s'ouvre pas, ferme-le dans Excel");
@@ -52,6 +51,17 @@ namespace etude {
 		if (AuSol(demande - obtenu) <= 0.001f) return;
 		if (essai.dernierRefus < 0.0 || essai.temps - essai.dernierRefus > kFinContact) ++essai.collisions;
 		essai.dernierRefus = essai.temps;
+	}
+
+	void NoterSaut(Essai &essai, bool refuse, float32 longueur) {
+		if (essai.fini) return;
+		essai.commence = true;
+		if (refuse) {
+			++essai.collisions;
+			return;
+		}
+		++essai.sauts;
+		essai.distance += longueur;
 	}
 
 	bool ToutPose(const NkVector<piece::Element> &salle, const interaction::Saisie &saisie) {

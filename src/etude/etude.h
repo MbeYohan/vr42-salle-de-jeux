@@ -14,11 +14,11 @@ namespace etude {
 	struct Essai {
 		nkentseu::NkString personne, mode; // P1 à P6 ; continu ou saut
 		nkentseu::int32 rang = 0;		   // 1 pour le premier essai de la personne, 2 pour le second
-		bool commence = false;			   // vrai dès le premier pas
+		bool commence = false;			   // vrai dès le premier pas ou le premier saut
 		bool fini = false;
 		bool abandon = false;
-		nkentseu::float64 temps = 0.0; // en secondes, depuis le premier pas
-		nkentseu::float32 distance = 0.f; // en mètres, au sol
+		nkentseu::float64 temps = 0.0; // en secondes, depuis le premier pas ou le premier saut
+		nkentseu::float32 distance = 0.f; // en mètres, au sol, sauts compris
 		nkentseu::int32 collisions = 0, sauts = 0, malPoses = 0;
 		nkentseu::float64 dernierRefus = -1.0; // quand un obstacle a refusé un pas pour la dernière fois, en secondes
 		nkentseu::NkVector<nkentseu::float64> images; // la durée de chaque image de l'essai, en ms
@@ -31,6 +31,10 @@ namespace etude {
 	// À chaque image : secondes depuis la précédente, pas demandé et pas obtenu. Le premier pas lance le chrono.
 	void Suivre(Essai &essai, nkentseu::float64 secondes, const nkentseu::math::NkVec3f &demande,
 				const nkentseu::math::NkVec3f &obtenu);
+
+	// Un saut demandé, sur longueur mètres. Le premier lance le chrono, fait ou refusé, comme le premier pas. Un saut
+	// refusé par un obstacle est une collision et ne déplace personne.
+	void NoterSaut(Essai &essai, bool refuse, nkentseu::float32 longueur);
 
 	// Vrai si chaque manette est posée sur une étagère, bien ou mal, et n'est plus dans la main.
 	bool ToutPose(const nkentseu::NkVector<piece::Element> &salle, const interaction::Saisie &saisie);

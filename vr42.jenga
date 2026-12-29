@@ -68,7 +68,7 @@ with workspace("VR42", location="."):
         cppdialect("C++17")
         location(".")
         files(["tests/etude_test.cpp", "src/etude/etude.cpp", "src/piece/piece.cpp", "src/interaction/deplacement.cpp",
-               "src/interaction/saisie.cpp"])
+               "src/interaction/saisie.cpp", "src/interaction/saut.cpp"])
         includedirs(["src"])
         user3d()
         with filter("system:Windows"):
