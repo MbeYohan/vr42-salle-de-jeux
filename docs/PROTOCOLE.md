@@ -4,7 +4,7 @@ Nous comparons deux modes de déplacement, le déplacement continu et le saut, s
 
 Ce protocole est commité avant la première passation. Nous ne le modifions plus ensuite. Une erreur découverte pendant les passations s'écrit dans docs/ETUDE.md, comme erreur, sans retoucher ce fichier. Le hash du commit de ce protocole sera noté dans docs/ETUDE.md.
 
-Version précisée les 27 et 28 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai, le compte des collisions et la place des joueurs assis.
+Version précisée les 27, 28 et 29 décembre 2026, avant la première passation, une fois le programme écrit : la tâche, la fin d'un essai, le compte des collisions, la place des joueurs assis et les règles du saut.
 
 ## Ce que nous cherchons à savoir
 
@@ -14,9 +14,11 @@ Avec quel mode une personne qui n'a jamais utilisé l'application prépare-t-ell
 
 Déplacement continu : la personne glisse dans la salle au clavier (Z avant, S arrière, Q et D sur les côtés), à vitesse constante (2.5 m/s, la touche Maj est sans effet), et tourne la tête à la souris.
 
-Saut : la personne vise un point du sol et y apparaît d'un coup, sans glisser. Elle tourne la tête à la souris.
+Saut : la personne vise un point du sol et y apparaît d'un coup, sans glisser. Elle tourne la tête à la souris. Tant qu'elle tient la touche E, un disque au sol montre où elle arriverait : vert si le saut est permis, rouge sinon. Elle saute quand elle lâche E. Elle peut viser jusqu'à 8 m. Les touches de marche sont coupées dans ce mode.
 
-Les deux modes passent par la même fonction qui dit si une position est permise. Les joueurs assis, les meubles et les murs sont des obstacles. Un déplacement continu s'arrête contre eux. Un saut vers un point interdit est refusé. Aucun des deux modes ne contourne cette fonction : sinon la comparaison avantagerait celui qui traverse.
+Dans les deux modes, la tête reste à la même hauteur.
+
+Les deux modes passent par la même fonction qui dit si une position est permise. Les joueurs assis, les meubles et les murs sont des obstacles. Un déplacement continu s'arrête contre eux. Un saut vers un point interdit est refusé. Il est aussi refusé si un obstacle se trouve entre la personne et le point, vu de dessus, même un meuble bas : sinon elle sauterait à travers les murs. Aucun des deux modes ne contourne cette fonction : sinon la comparaison avantagerait celui qui traverse.
 
 ## Les personnes
 
@@ -47,11 +49,21 @@ La tâche : 4 manettes PS5 sont dans le tiroir du comptoir. Leurs 4 places sont 
 Les commandes, dans l'ordre des étapes :
 
 ```
-.\Build\Bin\Release-Windows\VR42\VR42.exe --entrainement
+.\Build\Bin\Release-Windows\VR42\VR42.exe --entrainement --mode continu
 .\Build\Bin\Release-Windows\VR42\VR42.exe --etude P1 --essai 1 --mode continu
 ```
 
-L'entraînement se ferme seul après 1 minute. L'essai se ferme seul 3 secondes après la fin, sur un son aigu.
+L'entraînement se ferme seul après 1 minute. Un son aigu marque la fin de l'essai. Le chemin parcouru s'affiche alors au sol pendant 10 secondes, puis le programme se ferme seul. Le chrono est déjà arrêté.
+
+Pour l'autre mode, on remplace `continu` par `saut` dans les deux commandes, et `--essai 1` par `--essai 2` pour le second essai.
+
+## Les commandes, dites avant chaque entraînement
+
+Pour les deux modes : « La souris tourne la tête. Le clic droit prend la manette que tu vises, elle devient jaune. Un autre clic droit la pose. »
+
+Continu : « Z avance, S recule, Q et D vont sur les côtés. »
+
+Saut : « Vise le sol et garde E enfoncée : un disque montre où tu arriveras. Vert, tu peux y aller : lâche E. Rouge, vise ailleurs. »
 
 ## La consigne, lue mot pour mot
 
@@ -64,10 +76,10 @@ Pendant l'essai, nous ne parlons pas, sauf pour répéter la consigne si la pers
 ## Ce que nous mesurons
 
 Le programme mesure, pour chaque essai :
-- le temps, en secondes, du premier pas à la pose de la dernière manette. Tourner la tête ne lance pas le chrono. L'essai est fini quand les 4 manettes reposent sur une étagère de télé, bien ou mal placées. Une manette posée au sol ne compte pas comme posée ;
-- le nombre de collisions : un contact avec un obstacle compte une fois, même si la personne reste appuyée contre lui. Il est fini après 0.3 seconde sans pas refusé ;
+- le temps, en secondes, du premier pas, ou du premier saut demandé, à la pose de la dernière manette. Tourner la tête ne lance pas le chrono. L'essai est fini quand les 4 manettes reposent sur une étagère de télé, bien ou mal placées. Une manette posée au sol ne compte pas comme posée ;
+- le nombre de collisions : un contact avec un obstacle compte une fois, même si la personne reste appuyée contre lui. Il est fini après 0.3 seconde sans pas refusé. En saut, chaque saut refusé par un obstacle compte une fois. Lâcher E en visant le ciel ou plus loin que 8 m ne compte pas ;
 - le nombre d'objets mal posés à la fin : à plus de 5 cm de toute place marquée, ou posés au mauvais poste ;
-- le chemin : la position de la tête au sol, horodatée, à chaque image ; la distance parcourue s'en déduit ;
+- le chemin : la position de la tête au sol, horodatée, à chaque image ; la distance parcourue compte aussi la longueur des sauts ;
 - le nombre de sauts, pour le mode saut.
 
 Nous notons à la main, pour chaque essai :
@@ -80,7 +92,7 @@ Nous notons à la main, pour chaque essai :
 
 Toutes les données brutes vont dans le dossier etude/ du dépôt, telles quelles, fautes comprises, jamais lissées :
 - etude/essais.csv : une ligne par essai (personne, rang de l'essai, mode, temps, collisions, objets mal posés, distance, sauts, abandon, image médiane, images lentes, inconfort). Le programme écrit la ligne, nous ajoutons l'inconfort à la main. Si le fichier est ouvert ailleurs, la ligne va dans etude/essais-secours.csv ;
-- etude/chemins/ : un fichier de positions horodatées par essai ;
+- etude/chemins/ : un fichier de positions horodatées par essai, P1-1.csv pour le premier essai de P1 ;
 - etude/personnes.csv : les renseignements notés avant chaque passation ;
 - etude/notes.md : ce que la personne a dit et ce qui s'est passé d'inattendu.
 
@@ -92,4 +104,5 @@ Un essai raté (programme qui plante, ralentissement, interruption extérieure) 
 - Le second essai profite de la salle vue au premier : l'alternance de l'ordre le compense en moyenne, pas pour chaque personne.
 - Un ralentissement du programme pendant un essai allonge le temps sans rapport avec le mode : le programme écrit son temps d'image, et nous vérifions qu'aucun essai n'a d'images lentes avant de comparer.
 - Celui de nous deux qui mène la passation peut influencer la personne sans le vouloir : la consigne est lue mot pour mot, et nous notons qui a mené chaque passation.
+- Une collision n'a pas le même sens dans les deux modes : en continu on touche un meuble en passant, en saut on se trompe de cible. Nous donnerons les deux nombres sans les additionner.
 - Avec 6 personnes, une différence de temps entre les modes peut venir de l'échantillon. Nous dirons jusqu'où les chiffres permettent de conclure.

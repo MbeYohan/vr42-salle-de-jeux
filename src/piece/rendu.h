@@ -17,6 +17,8 @@ namespace piece {
 		nkentseu::renderer::NkMeshHandle pied;
 		nkentseu::renderer::NkMeshHandle galette; // l'assise ronde du tabouret
 		nkentseu::renderer::NkMeshHandle anneau;  // le cercle d'un volant
+		nkentseu::renderer::NkMeshHandle membre;  // les clients assis : bras, jambes, tronc
+		nkentseu::renderer::NkMeshHandle boule;	  // leur tête et leurs mains
 		nkentseu::renderer::NkMatInstHandle materiau; // vide avec --pbr : le kit prend alors son matériau par défaut
 	};
 

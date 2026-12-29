@@ -13,8 +13,8 @@
 //   --images N   s'arrête seul après N images
 //   --sans-prediction   dessine avec la pose de maintenant au lieu de la pose prédite
 //   --metre      montre le mètre virtuel dès le départ (sinon, touche M)
-//   --entrainement   une minute dans une pièce vide, avant un essai de l'étude
-//   --etude P1 --essai 1 --mode continu   un essai de l'étude, voir docs/PROTOCOLE.md
+//   --entrainement --mode saut   une minute dans une pièce vide, avant un essai de l'étude, dans le mode de cet essai
+//   --etude P1 --essai 1 --mode continu   un essai de l'étude (continu ou saut), voir docs/PROTOCOLE.md
 //   --joueurs    ajoute les clients assis de data/joueurs.txt, toujours là pendant un essai de l'étude
 //   --pbr        calcule la lumière à chaque pixel au lieu de la lumière peinte (pour mesurer son coût)
 // Variable utile : NK_XR_SIM_LATENCY_MS=20 fait rendre au simulateur une pose vieille de 20 ms.
@@ -40,10 +40,13 @@
 #include "NKAudio/NkAudio.h"
 #include "NKXR/NKXR.h"
 
+#include "interaction/chemin.h"
 #include "interaction/deplacement.h"
 #include "interaction/saisie.h"
+#include "interaction/saut.h"
 #include "interface/temps.h"
 #include "NKFileSystem/NkDirectory.h"
+#include "NKFileSystem/NkFile.h"
 #include "etude/etude.h"
 #include "piece/piece.h"
 #include "piece/rendu.h"
@@ -433,8 +436,22 @@ int nkmain(const NkEntryState &state) {
 	NkVector<piece::Element> salle;
 	// L'étude : mêmes conditions pour tous, donc ni sauvegarde, ni mètre, ni chronos des postes, ni course avec Maj.
 	const bool entrainement = LireDrapeau(state, "--entrainement"), etudie = LireDrapeau(state, "--etude"), protocole = entrainement || etudie;
+	const NkString mode = LireMot(state, "--mode");
 	etude::Essai essai;
-	if (etudie && !etude::Preparer(kEssais, LireMot(state, "--etude"), LireMot(state, "--essai"), LireMot(state, "--mode"), essai)) return 9;
+	if (etudie && !etude::Preparer(kEssais, LireMot(state, "--etude"), LireMot(state, "--essai"), mode, essai)) return 9;
+	if (entrainement && !mode.Empty() && mode != "continu" && mode != "saut") {
+		logger.Errorf("[VR42] etude : --mode attend continu ou saut\n");
+		return 9;
+	}
+	// Un essai de l'étude n'a qu'un mode : en saut, les touches de marche sont coupées. Hors de l'étude, les deux marchent.
+	const bool marcheCoupee = protocole && mode == "saut", peutSauter = !protocole || mode == "saut";
+	// Le chemin de la tête pendant l'essai. S'il existe déjà, sa ligne est peut-être dans essais-secours.csv : on n'écrase rien.
+	const NkString fichierChemin = NkString::Format("etude/chemins/%s-%d.csv", essai.personne.CStr(), (int)essai.rang);
+	if (etudie && NkFile::Exists(fichierChemin.CStr())) {
+		logger.Errorf("[VR42] etude : %s existe deja, un essai refait prend le rang suivant\n", fichierChemin.CStr());
+		return 9;
+	}
+	interaction::Chemin chemin;
 	if (protocole) metreVisible = false;
 	if (!piece::Charger(entrainement ? "data/entrainement.txt" : "data/salle.txt", salle)) return 6;
 	// Pendant l'étude, des clients sont déjà assis : ce sont des obstacles comme les autres.
@@ -581,18 +598,20 @@ int nkmain(const NkEntryState &state) {
 	tenirSouris(true);
 	NkChrono chronoPostes;
 	float64 dureeEntrainement = 0.0;
+	bool sautPrepare = false; // vrai tant que E est enfoncée : le saut part quand on la lâche
 	float32 fermeture = -1.f; // l'étude ferme le programme seule : les secondes qui restent, négatif tant que rien n'est fini
 	// Écrit la ligne de l'essai. Si le fichier est ouvert dans Excel, elle va dans un autre : un essai ne se refait pas.
 	const auto finirEssai = [&](bool abandon) {
 		etude::Terminer(essai, salle, abandon);
 		logger.Infof("[VR42] etude : %s", etude::Ligne(essai).CStr());
-		NkDirectory::CreateRecursive("etude");
+		NkDirectory::CreateRecursive("etude/chemins");
+		if (!interaction::Ecrire(fichierChemin.CStr(), chemin)) logger.Errorf("[VR42] etude : le chemin ne s'ecrit pas dans %s\n", fichierChemin.CStr());
 		if (!etude::Ecrire(kEssais, essai)) {
 			const bool secours = etude::Ecrire("etude/essais-secours.csv", essai);
 			logger.Errorf("[VR42] etude : %s est bloque, ligne ecrite dans etude/essais-secours.csv : %s\n", kEssais, secours ? "oui" : "NON, elle est au-dessus");
 		}
 		if (audioOk) moteur.Play(abandon ? grave : aigu, reponse);
-		fermeture = 3.f;
+		fermeture = etude::kDureeChemin;
 	};
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {
@@ -681,12 +700,17 @@ int nkmain(const NkEntryState &state) {
 				// Le pas vient de la pose de maintenant. La position prédite est 3.5 cm devant quand on marche (2.5 m/s
 				// pendant 13.9 ms) : elle reculerait d'un coup à l'arrêt. La rotation, elle, reste prédite.
 				const NkVec3f tete = (vuesMaintenant[0].position + vuesMaintenant[1].position) * 0.5f;
-				if (vuesLocalisees == 0) corps = tete + kDepart;
+				if (vuesLocalisees == 0) {
+					corps = tete + kDepart;
+					interaction::Noter(chemin, 0.0, corps, false); // le chemin commence au départ, pas à l'arrivée du premier saut
+				}
 				else {
 					const NkVec3f avant = corps;
 					NkVec3f pas = tete - tetePrecedente;
 					// Avec Maj, le simulateur va 3 fois plus vite. Le protocole demande une vitesse constante.
 					if (protocole && NkInput.IsShiftDown()) pas = pas * (1.f / 3.f);
+					if (protocole) pas.y = 0.f; // Espace et C montent et descendent la tête dans le simulateur : pas pendant l'étude
+					if (marcheCoupee) pas = { 0.f, 0.f, 0.f };
 					corps = interaction::Avancer(obstacles, corps, pas);
 					distanceDemandee += pas.Len();
 					distanceParcourue += avant.Distance(corps);
@@ -703,6 +727,7 @@ int nkmain(const NkEntryState &state) {
 				// La main suit le même décalage que les yeux, et la même pose, prédite ou non.
 				nkxr::NkXrPose main;
 				reperes.Clear();
+				bool saute = false; // vrai à l'image où le joueur arrive d'un saut
 				if (session->SyncActions() &&
 					session->LocateActionPose(viser, scene, sansPrediction ? maintenant : fs.predictedDisplayTime, main)) {
 					const NkVec3f place = main.position + decalage, direction = main.orientation * NkVec3f(0.f, 0.f, -1.f);
@@ -746,7 +771,31 @@ int nkmain(const NkEntryState &state) {
 											   saisie.arrivee - NkVec3f(0.f, t.y * 0.5f - 0.006f, 0.f), { t.x, 0.008f, t.z } });
 					} else if (saisie.vise < 0 && saisie.touche)
 						reperes.PushBack({ "pointeur", "repere", saisie.arrivee, { 0.015f, 0.015f, 0.015f } });
+					// E enfoncée : un disque au sol montre où l'on arriverait, vert ou rouge. E lâchée : on saute.
+					const bool enfoncee = peutSauter && NkInput.IsKeyDown(NkKey::NK_E);
+					if (enfoncee || sautPrepare) {
+						NkVec3f cible, arrivee = corps;
+						interaction::ResultatSaut saut = interaction::ResultatSaut::PasDeSol;
+						if (interaction::VisserSol(place, direction, 0.f, cible)) saut = interaction::Sauter(obstacles, corps, cible, arrivee);
+						const bool pasDeSol = saut == interaction::ResultatSaut::PasDeSol;
+						saute = !enfoncee && saut == interaction::ResultatSaut::Fait;
+						if (enfoncee && !pasDeSol)
+							reperes.PushBack({ saut == interaction::ResultatSaut::Fait ? "saut_permis" : "saut_refuse", "repere",
+											   { cible.x, 0.01f, cible.z }, { 0.40f, 0.02f, 0.40f } });
+						if (!enfoncee) {
+							const float32 longueur = corps.Distance(arrivee);
+							if (etudie && !pasDeSol) etude::NoterSaut(essai, !saute, longueur);
+							if (audioOk && !saute) moteur.Play(grave, reponse); // derrière un mur, le disque rouge ne se voit pas
+							logger.Infof("[VR42] saut : %s, %.3f m, en (%.3f, %.3f)\n",
+										 saute ? "fait" : pasDeSol ? "pas de sol vise a moins de 8 m" : saut == interaction::ResultatSaut::Interdit ? "refuse, dans un obstacle" : "refuse, derriere un obstacle",
+										 longueur, arrivee.x, arrivee.z);
+							corps = arrivee;
+						}
+					}
+					sautPrepare = enfoncee;
 				}
+				if (etudie && essai.commence && !essai.fini) interaction::Noter(chemin, essai.temps, corps, saute);
+				if (etudie && essai.fini) interaction::Marques(chemin, 0.f, reperes); // le chemin parcouru, au sol, jusqu'à la fermeture
 				if (etudie && essai.commence && !essai.fini) {
 					if (etude::ToutPose(salle, saisie)) finirEssai(false);
 					else if (essai.temps > etude::kDureeMax) finirEssai(true);
