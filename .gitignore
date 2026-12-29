@@ -15,4 +15,5 @@ kits/
 *.mp4
 *.mov
 logs/
+__pycache__/
 data/arrangement.json*
