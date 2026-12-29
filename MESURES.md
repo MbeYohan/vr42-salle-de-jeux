@@ -473,3 +473,45 @@ L'exemple crée aussi son image en RGBA, avec les mêmes erreurs de format que m
 Ce que cet essai ne prouve pas : à la fermeture, l'exemple laisse 20 objets non libérés, mon programme 68. Je ne sais pas si la différence vient seulement du deuxième oeil. Et 4 erreurs Vulkan par image restent sans ligne précise.
 
 Règle générale : zéro erreur ne veut rien dire tant qu'on n'a pas vérifié que quelqu'un cherche les erreurs.
+
+## S5 : la salle complète sur les deux backends, Yohan Mbe
+
+La salle complète tient la cadence de mon écran : 6.934 ms de médiane en Vulkan, 6.945 ms en DirectX 11, sans image lente sur 2970.
+
+Machine : Acer Nitro AN515-57, carte Intel UHD Graphics, écran à 144 Hz, sur secteur. Programme du commit 4807cc0, Release. 29 décembre 2026, 22 h 41, journaux `app_2026-12-29_224134_26976.log` (Vulkan) et `app_2026-12-29_224157_24776.log` (DirectX 11).
+
+Méthode : 121 éléments, soit les 117 de la salle et les 4 clients assis. Tête figée à l'entrée (`NK_XR_SIM_POSE="0,0,0,1.7,0"`), un lancement par backend, sans la validation :
+
+```
+.\Build\Bin\Release-Windows\VR42\VR42.exe --joueurs --images 3000
+```
+
+Extrait du journal Vulkan :
+
+```
+[VR42] salle : 121 elements charges
+[VR42] ecart max entre IPD demande et distance des yeux : 2.757e-07 m
+[VR42] temps d'image sur 2970 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.946 ms, mediane 6.934 ms, centile 99 7.875 ms, pire 9.796 ms (image 123)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 2970 images (les 30 premieres ecartees) :
+[VR42]   moyenne 1.283 ms, mediane 1.227 ms, centile 99 2.159 ms, pire 2.599 ms (image 42)
+[VR42]   5 images lentes (plus de 2 fois la mediane)
+```
+
+Extrait du journal DirectX 11 :
+
+```
+[VR42] salle : 121 elements charges
+[VR42] ecart max entre IPD demande et distance des yeux : 2.757e-07 m
+[VR42] temps d'image sur 2970 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.944 ms, mediane 6.945 ms, centile 99 7.182 ms, pire 7.386 ms (image 689)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 2970 images (les 30 premieres ecartees) :
+[VR42]   moyenne 1.634 ms, mediane 1.587 ms, centile 99 2.139 ms, pire 3.053 ms (image 2609)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+```
+
+La tête était figée, et pourtant la distance des yeux s'écarte de l'IPD de 2.757e-07 m. Le 13 décembre, cet écart était nul. La tête est maintenant à 4.27 m de l'origine : un `float32` y avance par pas de 4.77e-07 m, donc deux positions proches ne se soustraient plus sans arrondi.
+
+Ce que la mesure ne dit pas : le temps de travail est celui du processeur. Celui de la carte graphique est caché par l'attente de l'écran, je sais seulement qu'il tient dans 6.944 ms. L'erreur de prédiction vaut 0 dans ces journaux parce que la tête ne bouge pas : cet essai ne dit rien de la prédiction.
