@@ -53,7 +53,7 @@ Les commandes, dans l'ordre des étapes :
 .\Build\Bin\Release-Windows\VR42\VR42.exe --etude P1 --essai 1 --mode continu
 ```
 
-L'entraînement se ferme seul après 1 minute. L'essai se ferme seul 3 secondes après la fin, sur un son aigu.
+L'entraînement se ferme seul après 1 minute. Un son aigu marque la fin de l'essai. Le chemin parcouru s'affiche alors au sol pendant 10 secondes, puis le programme se ferme seul. Le chrono est déjà arrêté.
 
 Pour l'autre mode, on remplace `continu` par `saut` dans les deux commandes, et `--essai 1` par `--essai 2` pour le second essai.
 

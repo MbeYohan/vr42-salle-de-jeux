@@ -611,7 +611,7 @@ int nkmain(const NkEntryState &state) {
 			logger.Errorf("[VR42] etude : %s est bloque, ligne ecrite dans etude/essais-secours.csv : %s\n", kEssais, secours ? "oui" : "NON, elle est au-dessus");
 		}
 		if (audioOk) moteur.Play(abandon ? grave : aigu, reponse);
-		fermeture = 3.f;
+		fermeture = etude::kDureeChemin;
 	};
 	bool tourne = true;
 	while (tourne && fenetre.IsOpen()) {

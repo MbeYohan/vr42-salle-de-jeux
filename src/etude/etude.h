@@ -8,6 +8,7 @@ namespace etude {
 
 	constexpr nkentseu::float64 kDureeMax = 600.0;		   // 10 minutes : au-delà, c'est un abandon
 	constexpr nkentseu::float64 kDureeEntrainement = 60.0; // 1 minute dans la pièce vide
+	constexpr nkentseu::float32 kDureeChemin = 10.f;	   // le chemin reste affiché 10 s à la fin de l'essai
 
 	constexpr nkentseu::float64 kFinContact = 0.3;		   // 0.3 s sans pas refusé : le contact est fini
 
