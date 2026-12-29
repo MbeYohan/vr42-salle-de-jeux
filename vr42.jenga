@@ -84,3 +84,15 @@ with workspace("VR42", location="."):
         user3d() # pour l'édition de liens du kit : sans elle, le test cherche une DLL absente et ne démarre pas
         with filter("system:Windows"):
             usetoolchain("llvm-mingw")
+    # Le test du saut et du chemin, sans fenêtre, sur la vraie salle.
+    with project("TestSaut"):
+        consoleapp()
+        language("C++")
+        cppdialect("C++17")
+        location(".")
+        files(["tests/saut_test.cpp", "src/piece/piece.cpp", "src/interaction/deplacement.cpp",
+               "src/interaction/saut.cpp", "src/interaction/chemin.cpp"])
+        includedirs(["src"])
+        user3d()
+        with filter("system:Windows"):
+            usetoolchain("llvm-mingw")
