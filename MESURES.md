@@ -515,3 +515,46 @@ Extrait du journal DirectX 11 :
 La tête était figée, et pourtant la distance des yeux s'écarte de l'IPD de 2.757e-07 m. Le 13 décembre, cet écart était nul. La tête est maintenant à 4.27 m de l'origine : un `float32` y avance par pas de 4.77e-07 m, donc deux positions proches ne se soustraient plus sans arrondi.
 
 Ce que la mesure ne dit pas : le temps de travail est celui du processeur. Celui de la carte graphique est caché par l'attente de l'écran, je sais seulement qu'il tient dans 6.944 ms. L'erreur de prédiction vaut 0 dans ces journaux parce que la tête ne bouge pas : cet essai ne dit rien de la prédiction.
+
+## S5 : la salle complète sur ma machine (24P817)
+
+La salle complète ne tient pas la cadence de mon écran : 23.279 ms de médiane pour un écran à 60 Hz, qui affiche une image toutes les 1000 / 60 = 16.667 ms. Le processeur, lui, travaille 6.932 ms par image : ce n'est pas lui qui retient l'image. Le temps de la carte graphique n'est pas mesuré, je ne peux donc pas dire ce qu'elle prend.
+
+Machine : Lenovo 20M6S3Q000, i7-8550U, 16 Go, Intel UHD Graphics 620, écran 60 Hz (même machine qu'en S1), secteur. Programme du commit 745b65a, Release. 121 éléments, soit les 117 de la salle et les 4 clients assis.
+
+Méthode : tête figée à l'entrée (`NK_XR_SIM_POSE="0,0,0,1.7,0"`), sans la validation, comme pour la mesure de Yohan Mbe :
+
+```
+.\Build\Bin\Release-Windows\VR42\VR42.exe --joueurs --images 3000
+```
+
+Série 1, le 02/01/2027 à 10 h 01, journal `app_2027-01-02_100113_1264.log`, 2837 images mesurées :
+
+```
+[VR42] salle : 121 elements charges
+[VR42] temps d'image sur 2837 images (les 30 premieres ecartees) :
+[VR42]   moyenne 24.706 ms, mediane 23.279 ms, centile 99 45.029 ms, pire 1601.874 ms (image 2433)
+[VR42]   27 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 2837 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.720 ms, mediane 6.932 ms, centile 99 12.088 ms, pire 66.017 ms (image 83)
+[VR42]   8 images lentes (plus de 2 fois la mediane)
+[VR42] temps de dessin seul sur 2837 images (les 30 premieres ecartees) :
+[VR42]   moyenne 6.489 ms, mediane 6.685 ms, centile 99 11.706 ms, pire 65.882 ms (image 83)
+[VR42]   8 images lentes (plus de 2 fois la mediane)
+```
+
+Série 2, le même jour à 10 h 05, journal `app_2027-01-02_100502_6760.log`. Elle s'est arrêtée à 895 images mesurées, avant les 3000 demandées, et je ne sais pas pourquoi :
+
+```
+[VR42] salle : 121 elements charges
+[VR42] temps d'image sur 895 images (les 30 premieres ecartees) :
+[VR42]   moyenne 22.073 ms, mediane 21.788 ms, centile 99 34.149 ms, pire 60.008 ms (image 816)
+[VR42]   2 images lentes (plus de 2 fois la mediane)
+[VR42] temps de travail (sans l'attente de l'ecran) sur 895 images (les 30 premieres ecartees) :
+[VR42]   moyenne 7.334 ms, mediane 7.214 ms, centile 99 11.642 ms, pire 13.250 ms (image 912)
+[VR42]   0 images lentes (plus de 2 fois la mediane)
+```
+
+Ce que la mesure dit. Médiane de 23.279 ms dans la série 1 et de 21.788 ms dans la série 2, soit 1.4 fois et 1.3 fois la durée d'une image à 60 Hz (16.667 ms). Le 13 décembre, avant que la salle soit dessinée, la médiane était de 16.567 ms sur cette machine. Chez Yohan Mbe, avec la même salle, sur son écran à 144 Hz : 6.934 ms (mesure du 29 décembre, plus haut).
+
+Ce que la mesure ne dit pas. La série 1 a une image à 1601.874 ms (image 2433), la série 2 n'a pas d'image au-delà de 60.008 ms, mais elle est plus courte : je ne sais pas d'où vient cette image, et une seule série longue ne permet pas de dire si elle revient. La prédiction n'est pas mesurée ici : la tête est figée, son erreur vaut 0.
