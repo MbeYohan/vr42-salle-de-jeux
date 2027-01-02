@@ -107,8 +107,8 @@ Elle compare la marche et le saut sur la même tâche : prendre les 4 manettes d
 | Yohan Mbe | boucle du simulateur, deux yeux, temps d'image, prédiction, deux backends et relevé des erreurs de validation | src/main.cpp, MESURES.md |
 | Yohan Mbe | marche et obstacles, prise et pose des objets, télécommandes | src/interaction : deplacement, saisie |
 | Yohan Mbe | temps payé et bips, mode étude et script de passation | src/interface/temps, src/etude, etude |
-| Kenne Takoudjou Franck Manuel (24P817) | saut visé au sol, règle du point caché, chemin enregistré et dessiné | src/interaction : saut, chemin |
-| Kenne Takoudjou Franck Manuel | calculs du panneau lisible et du son placé, avec leur test | src/interface : panneau.h, son.h |
+| Kenne Takoudjou Franck Manuel (24P817) | saut visé au sol, règle du point caché avec sa marge de 1 cm, chemin enregistré et dessiné, et leur test sur la vraie salle | src/interaction : saut, chemin, tests/saut_test.cpp |
+| Kenne Takoudjou Franck Manuel | calculs du panneau lisible et du son placé, avec leur test, pas encore branchés dans le programme | src/interface : panneau.h, son.h |
 | Kenne Takoudjou Franck Manuel | temps d'image sur sa machine, coût de la stéréo, optimisation des lettres, option `--un-oeil` | MESURES.md, src/main.cpp |
 
 `src/interaction` est sous la responsabilité de Kenne Takoudjou Franck Manuel, mais nous l'avons fait à deux : la marche et la prise des objets ont été écrites par Yohan Mbe. Yohan Mbe a écrit le protocole de l'étude, avec les règles du saut de Kenne Takoudjou Franck Manuel. L'aide reçue pour le code et les textes est déclarée ligne par ligne dans [CREDITS.md](CREDITS.md).
