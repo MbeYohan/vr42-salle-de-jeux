@@ -25,6 +25,7 @@ namespace interaction {
 				   nkentseu::math::NkVec3f &point);
 
 	// Vrai si un obstacle coupe le segment de a à b, vu de dessus. La hauteur ne compte pas : un meuble bas cache aussi.
+	// Chaque obstacle compte pour 1 cm de plus de chaque côté : une visée pile sur la jointure de deux murs est cachée.
 	bool ObstacleEntre(const nkentseu::NkVector<piece::Obstacle> &obstacles, const nkentseu::math::NkVec3f &a,
 					   const nkentseu::math::NkVec3f &b);
 

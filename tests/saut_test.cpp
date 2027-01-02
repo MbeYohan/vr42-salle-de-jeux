@@ -100,6 +100,21 @@ namespace {
 		}
 	}
 
+	// Les murs sont sans epaisseur et se touchent par leurs bords : une visee pile sur la jointure de deux murs passait
+	// entre les deux. Ici la ligne de (-10.3 ; 1.4) a (-10.6 ; -4.6) croit z = 0 en x = -10.37, ou mur_simu_4 finit
+	// et ou mur_couloir_3 commence.
+	void Jointure(const NkVector<piece::Element> &salle) {
+		std::printf("--- une visee pile sur la jointure de deux murs\n");
+		const NkVector<piece::Obstacle> obstacles = piece::Obstacles(salle);
+		Verifie(interaction::ObstacleEntre(obstacles, { -10.3f, kDepart.y, 1.4f }, { -10.6f, kDepart.y, -4.6f }),
+				"de (-10.3 ; 1.4) a (-10.6 ; -4.6), sur la jointure de deux murs : cache");
+		Verifie(interaction::ObstacleEntre(obstacles, { -10.6f, kDepart.y, -4.6f }, { -10.3f, kDepart.y, 1.4f }),
+				"la meme ligne dans l'autre sens : cache aussi");
+		// La marge ne doit pas boucher un passage : la porte de l'entree reste franchissable en son milieu.
+		Verifie(!interaction::ObstacleEntre(obstacles, { -4.275f, kDepart.y, 2.9f }, { -4.275f, kDepart.y, 1.5f }),
+				"en dedans, sans mur entre les deux : pas cache");
+	}
+
 	void Chemins() {
 		std::printf("--- le chemin\n");
 		interaction::Chemin c;
@@ -153,6 +168,7 @@ int main() {
 	Rayon();
 	SautSurGrille("la salle vide", salle);
 	Lieux(salle, false);
+	Jointure(salle);
 	if (!piece::Charger("data/joueurs.txt", salle)) return 1;
 	SautSurGrille("avec les joueurs assis", salle);
 	Lieux(salle, true);
